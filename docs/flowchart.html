@@ -1,0 +1,374 @@
+<!doctype html>
+<!--
+  Source of docs/flowchart.png. Edit this file, then render it with headless Chrome.
+  Replace <chrome> with the path to Chrome and <repo> with the full path to this repository
+  (Chrome needs full paths for both files):
+  "<chrome>" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --virtual-time-budget=5000 --window-size=2400,2140 --screenshot="<repo>/docs/flowchart.png" "file:///<repo>/docs/flowchart.html"
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Here Be Dragons: how the system works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page: #f7f6f2;
+    --blue: #1f4fa8; --blue-band: #e8eefa;
+    --red: #d23b2e;  --red-band: #fbe9e6;
+    --ink: #1a1a1a;  --gray-band: #eeede9;
+    --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 2400px; height: 2140px; position: relative; overflow: hidden;
+    background: var(--page); color: var(--ink);
+    font-family: Inter, "Segoe UI", Arial, sans-serif; font-size: 17px; line-height: 1.43;
+  }
+  .abs { position: absolute; }
+  h1 { position: absolute; left: 30px; top: 20px; margin: 0; font-size: 42px; font-weight: 700; line-height: 1.2; }
+  .subtitle { position: absolute; left: 30px; top: 80px; font-size: 19px; color: #555; }
+
+  .band { position: absolute; left: 30px; width: 2338px; border-left: 12px solid var(--c); background: var(--bg); }
+  .band-head { position: absolute; left: 66px; font-size: 17px; color: #555; white-space: nowrap; }
+  .band-head b { font-size: 26px; font-weight: 600; color: var(--c); margin-right: 12px; }
+  .data { --c: var(--blue); --bg: var(--blue-band); }
+  .eng  { --c: var(--red);  --bg: var(--red-band); }
+  .web  { --c: var(--ink);  --bg: var(--gray-band); }
+
+  .box {
+    position: absolute; background: #fff; border: 3px solid var(--c); border-top-width: 9px;
+    padding: 12px 15px 10px 15px;
+  }
+  .box h3 { margin: 0 0 8px 0; font-size: 22px; font-weight: 600; line-height: 1.25; display: flex; align-items: center; gap: 10px; }
+  .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 25px; height: 25px; padding: 0 4px;
+    background: var(--c); color: #fff; font-size: 16px; font-weight: 700; flex: none; }
+  .box p { margin: 0 0 8px 0; }
+  .box .k { font-weight: 700; margin: 8px 0 1px 0; }
+  .box ul { list-style: none; margin: 0 0 6px 0; padding: 0; }
+  .box li { position: relative; padding-left: 16px; }
+  .box li::before { content: ""; position: absolute; left: 3px; top: 0.62em; width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
+  code, .m { font-family: var(--mono); font-size: 14.5px; color: var(--c); word-break: normal; }
+  .details li { position: relative; padding-left: 16px; }
+  .details li::before { content: ""; position: absolute; left: 3px; top: 0.62em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
+
+  svg.arrows { position: absolute; left: 0; top: 0; }
+  svg.arrows text { font-family: Inter, "Segoe UI", Arial, sans-serif; font-size: 17px; font-weight: 600; }
+  svg.arrows .lbl { paint-order: stroke; stroke-width: 10px; stroke-linejoin: round; }
+
+  /* website sketch */
+  .frame { position: absolute; left: 59px; top: 1460px; width: 1640px; height: 600px; border: 3px solid var(--ink); background: #fff; overflow: hidden; }
+  .titlebar { height: 40px; background: var(--ink); color: #fff; font-weight: 600; font-size: 17px; display: flex; align-items: center; gap: 8px; padding-left: 14px; }
+  .titlebar i { width: 14px; height: 14px; display: block; }
+  .titlebar span { margin-left: 12px; }
+  .topbar { height: 64px; background: #fff; border-bottom: 1px solid #e2e2e2; display: flex; align-items: center; padding: 0 22px; position: relative; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; width: 290px; }
+  .pill { width: 840px; height: 46px; border: 1.5px solid #cfcfcf; border-radius: 23px; display: flex; align-items: center; padding: 0 5px 0 16px; gap: 12px; margin-left: 30px; }
+  .pill .q { flex: 1; font-size: 19px; color: #222; }
+  .sw { display: flex; border: 1.5px solid var(--ink); border-radius: 15px; overflow: hidden; font-size: 14px; font-weight: 700; }
+  .sw span { padding: 4px 12px; color: var(--ink); }
+  .sw .on { background: var(--ink); color: #fff; }
+  .go { width: 36px; height: 36px; border-radius: 50%; background: #d03a2b; display: flex; align-items: center; justify-content: center; }
+  .live { position: absolute; right: 24px; top: 0; height: 64px; display: flex; align-items: center; gap: 8px; font-size: 16px; color: #333; }
+  .live i { width: 11px; height: 11px; border-radius: 50%; background: #2fa84f; display: block; }
+  .map { position: relative; height: 493px; background: #fff; }
+  .map svg { position: absolute; left: 0; top: 0; }
+  .panel { position: absolute; left: 1160px; top: 12px; width: 460px; background: #fff; border: 1px solid #d8d8d8; border-radius: 8px; box-shadow: 0 3px 14px rgba(0,0,0,.14); padding: 12px 14px 10px 14px; }
+  .panel .ph { display: flex; align-items: flex-start; gap: 10px; }
+  .panel .ph b { font-size: 19px; }
+  .panel .sub { font-size: 13.5px; color: #666; line-height: 1.3; }
+  .hide { margin-left: auto; border: 1px solid #bbb; border-radius: 5px; font-size: 13px; padding: 2px 10px; color: #444; }
+  .gc { margin-top: 9px; border: 1px solid #e4e4e4; border-radius: 6px; padding: 8px 10px; display: flex; gap: 10px; align-items: flex-start; }
+  .gc.sel { background: #fdecea; border-color: #efb4ac; }
+  .num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
+  .num.f { background: #d03a2b; color: #fff; }
+  .num.d { border: 2px dashed #d03a2b; color: #d03a2b; }
+  .gc .t { font-weight: 700; font-size: 16px; line-height: 1.3; }
+  .gc .a { font-size: 14px; color: #444; line-height: 1.4; margin-top: 3px; }
+  .gc .w { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; color: #a8281c; margin-top: 7px; }
+  .gc .wt { font-size: 14px; color: #333; line-height: 1.4; }
+  .pcard { position: absolute; left: 16px; top: 350px; width: 385px; background: #fff; border: 1px solid #d8d8d8; border-radius: 8px; box-shadow: 0 3px 14px rgba(0,0,0,.14); padding: 10px 14px; }
+  .pcard .pl { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #777; }
+  .pcard .pt { font-weight: 700; font-size: 16.5px; line-height: 1.3; margin: 2px 0; }
+  .pcard .pa { font-size: 14px; color: #444; line-height: 1.4; }
+  .pcard .lk { font-size: 14px; color: var(--blue); font-weight: 600; margin-top: 3px; }
+  .cap { position: absolute; left: 430px; top: 462px; font-size: 14.5px; color: #555; }
+
+  .details { position: absolute; left: 1760px; top: 1460px; width: 580px; height: 600px; background: #fff; border: 3px solid var(--ink); border-top-width: 9px; padding: 12px 18px; }
+</style>
+</head>
+<body>
+
+<h1>Here Be Dragons: how the system works</h1>
+<div class="subtitle">Read top to bottom. Data is prepared once. The engine answers each search. The website is what users see. Monospaced text is a file name or web address.</div>
+
+<!-- ================= DATA ================= -->
+<div class="band data" style="top:130px;height:470px"></div>
+<div class="band-head data" style="top:150px;--c:var(--blue)"><b>DATA</b>Ashlesha · done once, before any searches</div>
+
+<div class="box data" style="left:59px;top:190px;width:301px;height:390px">
+  <h3><span class="badge">1</span>arXiv paper list</h3>
+  <p>Downloaded once from Kaggle.</p>
+  <div class="k">Each record has</div>
+  <ul><li>ID and title</li><li>abstract</li><li>subject categories</li><li>date of each version</li></ul>
+  <div class="k">File</div>
+  <code style="font-size:12.5px">arxiv-metadata-oai-snapshot.json</code>
+</div>
+
+<div class="box data" style="left:419px;top:190px;width:341px;height:390px">
+  <h3><span class="badge">2</span>Cleaning</h3>
+  <ul><li>Keep 3 or 4 computer science categories (e.g. robotics)</li><li>Date = first submission</li><li>Remove duplicates and papers with no abstract</li></ul>
+  <div class="k">Result</div>
+  <p style="margin-bottom:2px">100,000 to 500,000 papers</p>
+  <code>papers.parquet</code>
+</div>
+
+<div class="box data" style="left:829px;top:190px;width:383px;height:142px">
+  <h3><span class="badge">3a</span>SPECTER2 (meaning)</h3>
+  <ul><li>Model trained on citations turns title + abstract into 768 numbers</li><li>Computed on a free GPU</li></ul>
+</div>
+
+<div class="box data" style="left:829px;top:350px;width:383px;height:230px">
+  <h3><span class="badge">3b</span>TF-IDF (word use)</h3>
+  <ul><li>One number per vocabulary word: how specific it is to the paper</li><li>Mostly zeros (sparse)</li><li>Saves the fitted vectorizer (vocabulary and word weights)</li><li>For example, scikit-learn</li></ul>
+</div>
+
+<div class="box data" style="left:1279px;top:190px;width:304px;height:390px">
+  <h3><span class="badge">4</span>Compress</h3>
+  <ul><li>Shrink each vector to 64 numbers</li><li>SPECTER2: PCA</li><li>TF-IDF: truncated SVD (PCA for sparse data)</li></ul>
+  <div class="k">Why</div>
+  <p style="margin-bottom:0">With hundreds of numbers, every paper looks about equally far from every other, so emptiness can't be measured. The fitted PCA and SVD models are saved for <code>encode_query</code>.</p>
+</div>
+
+<div class="box data" style="left:1649px;top:190px;width:691px;height:190px">
+  <h3><span class="badge">5</span>Map positions</h3>
+  <ul>
+    <li>UMAP run 1: 2 numbers per paper, where its dot goes</li>
+    <li>UMAP run 2: 3 numbers per paper, the dot's color</li>
+    <li>Plus each paper's first arXiv category, the other color option</li>
+  </ul>
+  <div style="padding-left:16px"><code>map_points.json</code>: the ID, x, y, color, and category of each paper</div>
+</div>
+
+<div class="box data" style="left:1649px;top:400px;width:691px;height:180px">
+  <h3><span class="badge">6</span>Hand-off to the engine</h3>
+  <ul>
+    <li><code>papers.parquet</code>: titles and abstracts</li>
+    <li>The 64-number vectors for both methods (the full-size vectors stay in Data)</li>
+    <li><code>encode_query(text, method)</code>: a function that turns a query into 64 numbers, the same way as the papers</li>
+  </ul>
+</div>
+
+<!-- ================= ENGINE ================= -->
+<div class="band eng" style="top:650px;height:690px"></div>
+<div class="band-head eng" style="top:670px;--c:var(--red)"><b>ENGINE</b>Rio &amp; Aditya · search plus gap write-ups · steps 1 to 6 run on every search</div>
+
+<div class="box eng" style="left:59px;top:720px;width:2281px;height:122px">
+  <h3 style="margin-bottom:4px"><span class="badge">0</span>Search index (built once, before any searches)</h3>
+  <ul>
+    <li>One per method (SPECTER2 and TF-IDF). A nearest-neighbor index (for example FAISS) finds the nearest papers to any point quickly.</li>
+    <li>Also stores each paper's distance to its 10th nearest neighbor: how crowded its area is.</li>
+  </ul>
+</div>
+
+<div class="box eng" style="left:59px;top:900px;width:360px;height:370px">
+  <h3><span class="badge">1</span>Web server</h3>
+  <p>Python web server (for example FastAPI), on localhost for now. Answers in JSON. Allows requests from the website (CORS).</p>
+  <div class="k">Two requests</div>
+  <div><code>/search?q=...&amp;method=...</code> returns the 5 gaps, each with its write-up and the real papers around it, plus the 10 papers nearest the query.</div>
+  <div style="margin-top:6px"><code>/paper?id=...</code> returns one paper's title and abstract.</div>
+</div>
+
+<div class="box eng" style="left:467px;top:900px;width:290px;height:370px">
+  <h3><span class="badge">2</span>Query to vector</h3>
+  <ul><li>Uses the method the user picked: SPECTER2 or TF-IDF</li><li>Calls <code>encode_query(query, method)</code> from Data</li></ul>
+  <div class="k">Result</div>
+  <p>The query as one point among the papers.</p>
+</div>
+
+<div class="box eng" style="left:805px;top:900px;width:320px;height:370px">
+  <h3><span class="badge">3</span>Nearby papers</h3>
+  <ul><li>Find the 400 papers closest to the query</li><li>Uses the 64-number paper vectors from Data</li><li>The 10 closest also go to the website for the query's star</li></ul>
+</div>
+
+<div class="box eng" style="left:1173px;top:900px;width:400px;height:370px">
+  <h3><span class="badge">4</span>Empty spots</h3>
+  <ul><li>Pair up papers that are moderately far apart</li><li>Mark points 1/3, 1/2 and 2/3 of the way between each pair</li><li>About 3,000 candidate spots</li></ul>
+  <div class="k">Score = product of</div>
+  <ul style="margin-bottom:0"><li>Emptiness: far from papers, compared with the local area</li><li>Surrounded: papers on all sides, not the map's edge</li><li>Relevance: close to the query</li></ul>
+</div>
+
+<div class="box eng" style="left:1621px;top:900px;width:260px;height:370px">
+  <h3><span class="badge">5</span>Top 5 gaps</h3>
+  <ul><li>Keep the 5 best spots</li><li>Skip spots too close to one already kept</li><li>Each gap = a spot + the 6 to 10 real papers around it</li></ul>
+</div>
+
+<div class="box eng" style="left:1929px;top:900px;width:411px;height:370px">
+  <h3><span class="badge">6</span>Gap write-ups</h3>
+  <p style="margin-bottom:2px">An LLM (for example Claude Haiku 5.5) reads the query and the papers around the gap, grouped by side. It writes the:</p>
+  <ul><li>title of the missing paper</li><li>short abstract</li><li>papers it builds on</li><li>reason it doesn't exist yet</li></ul>
+  <div class="k" style="margin-top:2px">Checks</div>
+  <ul style="margin-bottom:0"><li>Abstract converted back to a vector must land in the gap, else 1 retry</li><li>Saved, so each gap is written once</li><li>Costs a fraction of a cent per gap</li></ul>
+</div>
+
+<!-- ================= WEBSITE ================= -->
+<div class="band web" style="top:1380px;height:700px"></div>
+<div class="band-head web" style="top:1392px;left:400px;--c:var(--ink)"><b>WEBSITE</b>Isaac · what users see</div>
+
+<div class="frame">
+  <div class="titlebar"><i style="background:#d23b2e"></i><i style="background:#f0b323"></i><i style="background:#1f4fa8"></i><span>Search page (sketch; the result shown is a made-up example)</span></div>
+  <div class="topbar">
+    <div class="logo">
+      <svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10.5" fill="none" stroke="#d03a2b" stroke-width="2.5" stroke-dasharray="5 4"/></svg>
+      Here Be Dragons
+    </div>
+    <div class="pill">
+      <svg width="22" height="22" viewBox="0 0 22 22"><circle cx="9" cy="9" r="6.5" fill="none" stroke="#666" stroke-width="2"/><path d="M14 14 L20 20" stroke="#666" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <div class="q">robotic manipulation of thin objects</div>
+      <div class="sw"><span class="on">SPECTER2</span><span>TF-IDF</span></div>
+      <div class="go"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 9 H15 M10 4 L15 9 L10 14" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </div>
+    <div class="live"><i></i>Live engine</div>
+  </div>
+  <div class="map">
+    <svg id="mapsvg" width="1640" height="493" viewBox="0 0 1640 493"></svg>
+    <div class="cap">star = query · dashed ring = gap · solid ring = selected gap · color = meaning</div>
+
+    <div class="panel">
+      <div class="ph"><div><b>5 gaps</b><div class="sub">for “robotic manipulation of thin objects” · SPECTER2</div></div><div class="hide">Hide</div></div>
+      <div class="gc sel">
+        <div class="num f">1</div>
+        <div>
+          <div class="t">A robust robot playing-card handling system</div>
+          <div class="a">We propose a grasping method for thin, slightly flexible objects stacked tightly, combining touch sensing from cloth handling with precise picking of rigid parts ...</div>
+          <div class="w">WHY IT DOES NOT EXIST YET</div>
+          <div class="wt">Cloth-handling papers and precise-picking papers do not cite each other.</div>
+        </div>
+      </div>
+      <div class="gc"><div class="num d">2</div><div class="t" style="font-size:15.5px">Tactile sorting of stacked paper sheets</div></div>
+      <div class="gc"><div class="num d">3</div><div class="t" style="font-size:15.5px">Learning to unstack thin parts from one demonstration</div></div>
+    </div>
+
+    <div class="pcard">
+      <div class="pl">PAPER 2101.01234</div>
+      <div class="pt">Learning to fold cloth with touch sensing</div>
+      <div class="pa">A soft gripper feels the cloth edge and slip. It folds a towel in one pass.</div>
+      <div class="lk">Open on arXiv ↗</div>
+    </div>
+  </div>
+</div>
+
+<div class="details">
+  <h3 style="margin:0 0 8px 0;font-size:23px;font-weight:600">Website details</h3>
+  <ul class="wl" style="list-style:none;margin:0 0 6px 0;padding:0;--c:var(--ink)">
+    <li>Static web pages: plain HTML and JavaScript, no build step</li>
+    <li>Map: regl-scatterplot (100,000+ dots)</li>
+    <li>Start page: one search box with example searches; after a search, the box moves into the top bar</li>
+    <li>Each gap's ring sits at the average map position of its papers; the query's star sits at the average position of its 10 nearest papers</li>
+    <li>Pointing at or clicking a dot asks <code>/paper</code> for the title and abstract</li>
+    <li>Practice mode uses the saved example response, so it can be built before the engine is ready</li>
+    <li>If the engine is down: show the saved searches</li>
+  </ul>
+  <div style="font-weight:700;margin-top:10px">Course project page on GitHub Pages (due Dec 9), separate from the search site</div>
+  <ul class="wl" style="list-style:none;margin:2px 0 0 0;padding:0;--c:var(--ink)">
+    <li>Main question and results</li>
+    <li>Link to the code, with setup steps</li>
+    <li>Link to the data</li>
+  </ul>
+</div>
+
+<div class="abs" style="left:30px;top:2100px;font-size:16px;color:#555">The search and write-up shown are made-up examples.</div>
+
+<!-- ================= ARROWS ================= -->
+<svg class="arrows" width="2400" height="2140" viewBox="0 0 2400 2140">
+  <defs>
+    <marker id="hb" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#1f4fa8"/></marker>
+    <marker id="hr" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#d23b2e"/></marker>
+    <marker id="hk" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0 0 L14 7 L0 14 Z" fill="#1a1a1a"/></marker>
+  </defs>
+  <g fill="none" stroke="#1f4fa8" stroke-width="2.5">
+    <path d="M360 385 H419" marker-end="url(#hb)"/>
+    <path d="M760 385 H795 M795 260 V475"/>
+    <path d="M795 260 H829" marker-end="url(#hb)"/>
+    <path d="M795 475 H829" marker-end="url(#hb)"/>
+    <path d="M1212 260 H1279" marker-end="url(#hb)"/>
+    <path d="M1212 465 H1279" marker-end="url(#hb)"/>
+    <path d="M1583 265 H1649" marker-end="url(#hb)"/>
+    <path d="M1583 485 H1649" marker-end="url(#hb)"/>
+    <path d="M1995 580 V625 H1115 V720" marker-end="url(#hb)"/>
+    <path d="M2340 285 H2384 V1650 H2340" marker-end="url(#hb)"/>
+  </g>
+  <g fill="none" stroke="#d23b2e" stroke-width="2.5">
+    <path d="M950 842 V900" marker-end="url(#hr)"/>
+    <path d="M1340 842 V900" marker-end="url(#hr)"/>
+    <path d="M419 1030 H467" marker-end="url(#hr)"/>
+    <path d="M757 1030 H805" marker-end="url(#hr)"/>
+    <path d="M1125 1030 H1173" marker-end="url(#hr)"/>
+    <path d="M1573 1030 H1621" marker-end="url(#hr)"/>
+    <path d="M1881 1030 H1929" marker-end="url(#hr)"/>
+    <path d="M2010 1270 V1305 H330 V1270" marker-end="url(#hr)"/>
+    <path d="M2180 1270 V1458" stroke-width="2" marker-end="url(#hr)"/>
+  </g>
+  <g fill="none" stroke="#1a1a1a" stroke-width="2.5">
+    <path d="M140 1458 V1270" marker-end="url(#hk)"/>
+    <path d="M240 1270 V1458" marker-end="url(#hk)"/>
+  </g>
+  <text class="lbl" x="1555" y="632" text-anchor="middle" fill="#1f4fa8" stroke="#f7f6f2">files and encode_query from Data</text>
+  <text x="962" y="874" fill="#d23b2e">nearest papers</text>
+  <text x="1352" y="874" fill="#d23b2e">crowding values</text>
+  <text class="lbl" x="1170" y="1312" text-anchor="middle" fill="#d23b2e" stroke="#fbe9e6">gaps and their write-ups</text>
+  <text x="152" y="1366" fill="#444">query</text>
+  <text x="252" y="1366" fill="#444">results</text>
+  <text class="lbl" x="2168" y="1430" text-anchor="end" fill="#d23b2e" stroke="#eeede9">saved example response and 20 demo searches</text>
+  <text x="2376" y="1366" text-anchor="end" fill="#1f4fa8" style="font-family:'Cascadia Mono',Consolas,monospace;font-size:16px">map_points.json</text>
+</svg>
+
+<script>
+// Draws the sketch map. Fixed seed, so the picture is the same on every render.
+(function () {
+  var seed = 20241209;
+  function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  function gauss() { return (rnd() + rnd() + rnd() + rnd() - 2) * 1.7; }
+  var NS = "http://www.w3.org/2000/svg", svg = document.getElementById("mapsvg");
+  function el(n, a) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; }
+  var g1 = { x: 560, y: 240, r: 46 };
+  var rings = [g1, { x: 950, y: 285, r: 38 }, { x: 175, y: 280, r: 34 }];
+  function blocked(x, y) {
+    for (var i = 0; i < rings.length; i++) { var dx = x - rings[i].x, dy = y - rings[i].y; if (Math.sqrt(dx * dx + dy * dy) < rings[i].r + (i ? 14 : 62)) return true; }
+    return x > 1150 && y < 440 || x < 410 && y > 340;   // keep dots out of the floating panel and the paper card
+  }
+  var clusters = [
+    { x: 300, y: 140, s: 58, n: 50, c: ["#7cb342", "#9ccc3a", "#5fa83a", "#b5c93a"] },
+    { x: 700, y: 335, s: 46, n: 46, c: ["#2f80c0", "#3b9ad9", "#1f6fb0", "#4aa8d8"] },
+    { x: 860, y: 145, s: 56, n: 50, c: ["#6a3fc8", "#8e4bd0", "#5a35b0", "#a35ad8"] },
+    { x: 1070, y: 395, s: 38, n: 26, c: ["#e8892b", "#d9622a", "#f0a63a"] },
+    { x: 150, y: 70, s: 40, n: 7, c: ["#e8892b", "#d9622a", "#7cb342"] },
+    { x: 600, y: 60, s: 70, n: 8, c: ["#9ccc3a", "#4aa8d8", "#8e4bd0"] }
+  ];
+  clusters.forEach(function (cl) {
+    var placed = 0, guard = 0;
+    while (placed < cl.n && guard++ < 2000) {
+      var x = cl.x + gauss() * cl.s, y = cl.y + gauss() * cl.s;
+      if (x < 12 || x > 1630 || y < 12 || y > 450 || blocked(x, y)) continue;
+      el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 4.6, fill: cl.c[Math.floor(rnd() * cl.c.length)], opacity: 0.58 });
+      placed++;
+    }
+  });
+  rings.forEach(function (r, i) {
+    if (i === 0) el("circle", { cx: r.x, cy: r.y, r: r.r, fill: "none", stroke: "#d03a2b", "stroke-width": 3 });
+    else el("circle", { cx: r.x, cy: r.y, r: r.r, fill: "none", stroke: "#d03a2b", "stroke-width": 2.5, "stroke-dasharray": "7 6" });
+  });
+  // the 7 papers around the selected gap, drawn red
+  for (var i = 0; i < 7; i++) {
+    var a = (i / 7) * Math.PI * 2 + 0.4 + (rnd() - 0.5) * 0.35, rad = 74 + (rnd() - 0.5) * 22;
+    el("circle", { cx: (g1.x + Math.cos(a) * rad).toFixed(1), cy: (g1.y + Math.sin(a) * rad).toFixed(1), r: 5.6, fill: "#d03a2b" });
+  }
+  // query star, near the selected ring
+  var sx = 612, sy = 196, pts = [];
+  for (var k = 0; k < 10; k++) { var ang = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 6 : 14; pts.push((sx + Math.cos(ang) * rr).toFixed(1) + "," + (sy + Math.sin(ang) * rr).toFixed(1)); }
+  el("polygon", { points: pts.join(" "), fill: "#fff", stroke: "#1a1a1a", "stroke-width": 2.4, "stroke-linejoin": "round" });
+})();
+</script>
+</body>
+</html>

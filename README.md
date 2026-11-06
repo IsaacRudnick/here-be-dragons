@@ -18,13 +18,15 @@ Each OVERVIEW file lists the choices that its owner makes. The whole group choos
 
 ## How the parts connect
 
-The parts connect in three places. Each team chooses the format of what it gives and documents it in its folder's `README.md`. If the format changes, tell the team that uses it.
+The parts connect in three places. Each team documents what it gives in its folder's `README.md`. The website needs fixed formats, so the formats for the website are already in the OVERVIEW files. If a format changes, tell the team that uses it.
 
-| From | To | What | Documented in |
+| From | To | What | Format |
 | --- | --- | --- | --- |
-| Data | Engine | The paper table (one row per paper), the compressed vectors (64 numbers per paper), and the `encode_query` function | `data/README.md` |
-| Data | Website | The map positions (where each paper's dot goes), with the paper ID of each dot | `data/README.md` |
-| Engine | Website | The `/search` response in JSON, one saved example response, and about 20 saved demo searches | `engine/README.md` |
+| Data | Engine | The paper table (one row per paper), the compressed vectors (64 numbers per paper), and the `encode_query` function | The data team chooses it, in `data/README.md` |
+| Data | Website | `map_points.json`: the ID, map position, color numbers, and arXiv category of each paper | `data/OVERVIEW.md` |
+| Engine | Website | The `/search` and `/paper` responses in JSON, one saved example response, and about 20 saved demo searches | `engine/OVERVIEW.md` |
+
+**Paper IDs are the glue.** The website finds every paper on the map by its arXiv ID. So all three parts use the same ID strings, exactly as arXiv writes them, such as `"0704.0001"` or `"cs/0701001"`.
 
 **Why `encode_query` is a function.** The engine must turn each query into a vector in exactly the same way that the data part turned the papers into vectors. If the two ways differ, the search gives bad results and shows no error. So the data part writes one function, `encode_query(text, method)`, and the engine calls it. The function returns the 64-number vector for the query.
 

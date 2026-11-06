@@ -17,6 +17,7 @@ arxiv-metadata-oai-snapshot.json
 *.db
 data/raw/
 data/output/
+website/data/
 
 # Python
 __pycache__/

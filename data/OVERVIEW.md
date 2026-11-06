@@ -15,9 +15,9 @@ The data part runs once. It turns 100,000 to 500,000 arXiv papers into vectors a
 5. **Compute TF-IDF vectors.** Each vector has one number per vocabulary word. Most of the numbers are zero. Save the fitted TF-IDF vectorizer (the vocabulary and the word weights).
 6. **Compress** both vector types to 64 numbers per paper. Use PCA for SPECTER2 and truncated SVD for TF-IDF. Save the fitted PCA and SVD models.
 7. **Write `encode_query(text, method)`.** This Python function takes a query and a method (SPECTER2 or TF-IDF). It returns the 64-number vector for the query. It loads the saved models from steps 5 and 6. Use the same code to encode the papers, so papers and queries always go through the same steps.
-8. **Compute map positions** with UMAP: 5 numbers per paper to start. We may change this number later. The website uses the map positions only to draw the map. The engine does not use them.
+8. **Compute map positions** with UMAP. Run UMAP twice on the same vectors: once with 2 outputs (the x and y of the paper's dot) and once with 3 outputs (the dot's color). Do not use one run with 5 outputs: UMAP spreads the papers over all of its outputs, so the first 2 numbers of 5 do not make a good flat map. The website uses the map positions only to draw the map. The engine does not use them.
 
-Numbers such as 64 and 5 are starting values. Put them, the category list, and the file paths in one config file. Then you can change each value in one place.
+Numbers such as 64 are starting values. Put them, the category list, and the file paths in one config file. Then you can change each value in one place.
 
 **Categories.** Choose the categories before you compute vectors, because the vectors take the most time to compute. Choose categories that a general audience can understand, such as robotics. Then the audience at the demo can judge if a gap makes sense.
 
@@ -35,6 +35,7 @@ Numbers such as 64 and 5 are starting values. Put them, the category list, and t
 | How to store the paper table | The engine needs the rows in a fixed order. It must also load the table quickly. | Parquet |
 | How to store the vectors | The engine loads the compressed vectors each time it starts. You keep the full-size vectors for reruns, and a dense array of full TF-IDF vectors is too large. | `.npy` for dense vectors, `.npz` for sparse TF-IDF vectors |
 | How to structure the pipeline | You will run steps again when the categories or the settings change. | One script for each step. Each script reads files and writes files. |
+| Which vectors UMAP uses | The map must put papers that are close in meaning close together. | The 64-number SPECTER2 vectors |
 
 ## Hand-off
 
@@ -46,11 +47,28 @@ Give these items to the other teams. Each file with one row per paper uses the s
 | Compressed SPECTER2 vectors | 64 numbers per paper | Engine |
 | Compressed TF-IDF vectors | 64 numbers per paper | Engine |
 | `encode_query(text, method)` | A Python function that returns the 64-number vector for a query. It loads the saved TF-IDF vectorizer, PCA model, and SVD model, and it runs SPECTER2. | Engine |
-| Map positions | The paper ID and the UMAP numbers of each paper (5 to start) | Website |
+| `map_points.json` | The ID, map position, color numbers, and arXiv category of each paper. The format is below. | Website |
 
 The full-size vectors and the saved models stay inside `data/`. Only `encode_query` loads the saved models.
 
-You choose the file formats. In `data/README.md`, give:
+**The map file.** The website needs `map_points.json` in this format. Tell Isaac before you change it. The file is one JSON object of lists, in the order of the paper table:
+
+```json
+{
+  "id":       ["2101.01234", "cs/0701001"],
+  "x":        [1.2345, -0.5678],
+  "y":        [3.2101, 0.0042],
+  "color":    [[0.12, 0.80, 0.33], [0.90, 0.10, 0.45]],
+  "category": ["cs.RO", "cs.CV"]
+}
+```
+
+- `id` is the arXiv ID as a string, exactly as arXiv writes it, such as `"0704.0001"` or `"cs/0701001"`. pandas can read `0704.0001` as the number 704.0001, which breaks the links and the match with the engine's IDs. So read the ID column as text.
+- `x` and `y` come from the UMAP run with 2 outputs. `color` holds the 3 numbers from the UMAP run with 3 outputs. Any range works.
+- `category` is the paper's first arXiv category. The website can color the dots by category instead of by `color`.
+- Round each number to 4 decimals. Then the file takes about 60 bytes per paper: 6 MB for 100,000 papers and 30 MB for 500,000.
+
+You choose the formats of the files for the engine. In `data/README.md`, give:
 
 - a description of each file
 - the input, the output, and the import line for `encode_query`
@@ -60,5 +78,5 @@ You choose the file formats. In `data/README.md`, give:
 - [ ] Scripts that run all steps, from the download to the files for the engine and the website
 - [ ] `encode_query`, ready for the engine to import
 - [ ] `data/README.md` and `data/requirements.txt`
-- [ ] **Sun Nov 8:** sample release. All output files for hopefully at least 5,000 papers, and `encode_query`.
+- [ ] **Sun Nov 8:** sample release. All output files for hopefully at least 5,000 papers, including `map_points.json`, and `encode_query`.
 - [ ] **Wed Nov 18:** full release. All output files for all papers in the chosen categories.
