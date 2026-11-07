@@ -24,7 +24,7 @@ The parts connect in three places. Each team documents what it gives in its fold
 | --- | --- | --- | --- |
 | Data | Engine | The paper table (one row per paper), the compressed vectors (64 numbers per paper), and the `encode_query` function | The data team chooses it, in `data/README.md` |
 | Data | Website | `map_points.json`: the ID, map position, color numbers, and arXiv category of each paper | `data/OVERVIEW.md` |
-| Engine | Website | The `/search` and `/paper` responses in JSON, one saved example response, and about 20 saved demo searches | `engine/OVERVIEW.md` |
+| Engine | Website | The `/search` and `/paper` responses in JSON, and one saved example response | `engine/OVERVIEW.md` |
 
 **Paper IDs are the glue.** The website finds every paper on the map by its arXiv ID. So all three parts use the same ID strings, exactly as arXiv writes them, such as `"0704.0001"` or `"cs/0701001"`.
 

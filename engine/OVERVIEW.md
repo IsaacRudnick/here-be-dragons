@@ -2,7 +2,7 @@
 
 - **Owners:** Rio and Aditya (you decide how to split the work)
 - **Uses:** the paper table, the compressed vectors, and the `encode_query` function from `data/`
-- **Produces:** the `/search` and `/paper` responses in JSON, one saved example response, and about 20 saved demo searches, all for the website
+- **Produces:** the `/search` and `/paper` responses in JSON, and one saved example response, all for the website
 
 The engine runs on every search. It finds the gaps near the query. Then it asks an LLM to write the paper that could fill each gap. The engine uses Python, so it can load the data files and call `encode_query` directly.
 
@@ -37,14 +37,13 @@ Put all LLM calls in one small function. Then you can change to a different mode
 
 **From the data part,** you get the paper table, the compressed vectors (64 numbers per paper), and `encode_query`. `data/README.md` describes them. Also install the packages in `data/requirements.txt`, because `encode_query` needs them.
 
-**To the website,** you give four items.
+**To the website,** you give three items.
 
 | Item | Contents |
 | --- | --- |
 | `/search` response | The 10 papers nearest the query, and the 5 gaps. The format is below. |
 | `/paper` response | The ID, title, and abstract of one paper: `{"id": "...", "title": "...", "abstract": "..."}` |
 | Saved example response | One real `/search` response in `example_response.json`. The website uses it in practice mode, so give it to Isaac as soon as you have a first version. |
-| Saved demo searches | About 20 `/search` responses in one JSON list, `demo_searches.json`. The website shows them if the server stops during the demo. |
 
 The website finds where to draw each gap, and the query's star, from the paper IDs. So the engine does not need the map positions.
 
@@ -74,7 +73,7 @@ The website finds where to draw each gap, and the query's star, from the paper I
 - `nearest_papers` holds the IDs of the 10 papers nearest the query, nearest first.
 - `gaps` holds the 5 gaps, best first. `papers` holds the 6 to 10 real papers around the gap. `builds_on` holds IDs from `papers`.
 - Each paper ID is a string, exactly as in the paper table, such as `"0704.0001"` or `"cs/0701001"`.
-- On an error, answer with an error status, not 200. The website then treats the engine as offline and shows the saved searches.
+- On an error, answer with an error status, not 200. The website then shows an error message.
 
 ## Deliverables
 
@@ -82,5 +81,4 @@ The website finds where to draw each gap, and the query's star, from the paper I
 - [ ] `engine/README.md`, `engine/requirements.txt`, and `engine/.env.example`
 - [ ] One saved example response, given to Isaac
 - [ ] **Sun Nov 15:** `/search` and `/paper` work on `localhost` with the sample, and allow requests from the website (CORS). Placeholder write-ups are acceptable.
-- [ ] Tell Isaac how long the slowest search takes (one with 5 new write-ups). The website waits about twice that time before it shows the saved searches.
-- [ ] **Wed Dec 2:** `/search` works on the full data with real write-ups. Save about 20 demo searches with their results. The website shows them if the server stops during the demo.
+- [ ] **Wed Dec 2:** `/search` works on the full data with real write-ups.
