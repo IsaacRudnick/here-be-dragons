@@ -1,0 +1,751 @@
+/* Here Be Dragons: a minimal look. White and light gray, black text, one red accent for the gaps.
+   Layout: a top bar, a full-page map, and panels that float over the map.
+   Before the first search, the body has the class "landing": the search box sits in the middle of the page. */
+
+/* Colors and sizes in one place.
+   --map, --accent, and --text match MAP_BACKGROUND, ACCENT_COLOR, and INK_COLOR in config.js. */
+:root {
+  --map: #ffffff;
+  --surface: #ffffff;      /* search box, panels, cards */
+  --panel: #f5f5f6;        /* hover and quiet backgrounds */
+  --text: #111111;
+  --text-2: #3d3d3d;       /* body text */
+  --muted: #6b6b6b;        /* labels and help text */
+  --faint: #8f8f8f;        /* paper IDs, placeholder */
+  --line: #e6e6e6;         /* hairline borders */
+  --line-2: #d2d2d4;       /* stronger borders */
+  --accent: #d03a2b;       /* the gaps */
+  --accent-hover: #b32f21;
+  --accent-tint: #fcf2f0;
+  --float-shadow: 0 8px 28px rgba(17, 17, 17, 0.1); /* lifts floating panels off the dots */
+  --bar-height: 56px;
+  --ease: 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Consolas, monospace;
+
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+/* An element with the hidden attribute always stays hidden */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  font: 14px/1.5 var(--sans);
+  color: var(--text);
+  background: var(--map);
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Small labels in capitals, such as "Paper" and "Why it does not exist yet" */
+.label, .gap-card h4 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Top bar ---------- */
+
+#top-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--bar-height);
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* A small dashed circle, like the gap rings */
+.brand-mark {
+  width: 16px;
+  height: 16px;
+  border: 2px dashed var(--accent);
+  border-radius: 50%;
+  transition: transform 0.6s ease;
+}
+
+.brand:hover .brand-mark { transform: rotate(90deg); }
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+/* The mode label: a colored dot and the mode name. main.js sets data-mode. */
+#mode-label {
+  --dot: var(--faint);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+#mode-label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+#mode-label[data-mode="live"] { --dot: #1f9d55; }
+#mode-label[data-mode="practice"] { --dot: #d99a00; }
+
+/* ---------- Search box ---------- */
+
+/* After a search, the box sits in the middle of the top bar. On the start page, it sits in the
+   middle of the page (see "Start page" below). The change of place is animated. */
+#search-form {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 20;
+  width: min(600px, calc(100vw - 470px));
+  min-width: 320px;
+  transform: translateX(-50%);
+  transition: top var(--ease), width var(--ease), transform var(--ease);
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 4px 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  transition: height var(--ease), box-shadow 0.15s, border-color 0.15s;
+}
+
+.search-box:hover,
+.search-box:focus-within {
+  border-color: transparent;
+  box-shadow: 0 1px 6px rgba(32, 33, 36, 0.18);
+}
+
+.search-icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--faint);
+}
+
+#query-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+  font: 15px var(--sans);
+  color: var(--text);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+#query-input::placeholder { color: var(--faint); }
+
+/* Method switch inside the box: two small joined buttons. The active one is white. */
+#method-switch {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  margin-right: 6px;
+  background: var(--panel);
+  border-radius: 999px;
+}
+
+.method-button {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  transition: background 0.12s, color 0.12s;
+}
+
+.method-button:hover { color: var(--text); }
+
+.method-button.active {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+
+/* The round arrow button. Gray until the box has text. */
+#search-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 50%;
+  transition: background 0.15s, width var(--ease), height var(--ease);
+}
+
+#search-button svg { width: 17px; height: 17px; }
+#search-button:hover:not(:disabled) { background: var(--accent-hover); }
+#search-button:disabled { color: #b5b5b8; background: var(--panel); }
+
+/* Chips: small buttons that run an example search */
+.chip {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.chip:hover { color: var(--text); background: var(--panel); }
+
+/* ---------- Start page ---------- */
+
+/* A white layer over the map, and text above and below the search box.
+   The search box center sits at 42% of the page height. Its height is 52 px, and the text
+   keeps 24 px of space from it: 42vh + 26 px + 24 px = 42vh + 50 px. */
+#landing-veil,
+#landing-head,
+#landing-foot {
+  position: fixed;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--ease), visibility var(--ease), transform var(--ease);
+}
+
+#landing-veil {
+  inset: var(--bar-height) 0 0 0;
+  z-index: 15;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+#landing-head,
+#landing-foot {
+  left: 50%;
+  z-index: 16;
+  width: min(640px, calc(100vw - 32px));
+  text-align: center;
+  transform: translate(-50%, -12px);
+}
+
+#landing-head { bottom: calc(58vh + 50px); }
+#landing-foot { top: calc(42vh + 50px); }
+
+#landing-head h1 {
+  margin: 0 0 8px;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+#landing-head p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.examples-label { font-size: 13px; color: var(--muted); }
+#examples { display: contents; } /* the chips sit in the same row as "Try" */
+
+.landing-note {
+  max-width: 520px;
+  margin: 28px auto 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.landing-note + .landing-note { margin-top: 8px; }
+.landing-note.faint { color: var(--faint); }
+.landing-note strong { font-weight: 600; color: var(--accent); }
+
+/* The start page is on: show its parts and move the search box to the middle of the page */
+.landing #landing-veil,
+.landing #landing-head,
+.landing #landing-foot {
+  opacity: 1;
+  visibility: visible;
+}
+
+.landing #landing-head,
+.landing #landing-foot { transform: translate(-50%, 0); }
+
+.landing #search-form {
+  top: 42vh;
+  width: min(640px, calc(100vw - 32px));
+  transform: translate(-50%, -50%);
+}
+
+.landing .search-box { height: 52px; padding-left: 18px; }
+.landing #query-input { font-size: 16px; }
+.landing #search-button { width: 40px; height: 40px; }
+
+/* The map's own overlays wait until there are results */
+.landing #map-hint, .landing #map-status { visibility: hidden; }
+
+/* ---------- Map ---------- */
+
+#map-container {
+  position: fixed;
+  inset: var(--bar-height) 0 0 0;
+  overflow: hidden;
+  background: var(--map);
+}
+
+#map-canvas { width: 100%; height: 100%; display: block; }
+
+#legend {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.8;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#legend::before {
+  content: "Categories";
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+#legend span { border-radius: 50%; } /* round color dots; map.js sets their size and color */
+
+#map-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 2;
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--faint);
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Top center: the loading message and the error message */
+#map-status {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(520px, calc(100% - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+#map-status > * { pointer-events: auto; }
+
+#status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  background: var(--text);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+#status:empty { display: none; }
+
+/* A small spinner before the loading message */
+#status::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+#error-notice {
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  color: #6b4b00;
+  background: #fff8e6;
+  border: 1px solid #f0dca8;
+  border-radius: 10px;
+}
+
+#tooltip {
+  position: absolute;
+  z-index: 5;
+  display: none;
+  max-width: 260px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #fff;
+  background: var(--text);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* ---------- Gap panel (right) ---------- */
+
+/* The panel floats 12 px from the top and right edges of the map (main.js uses the 12 px too). */
+#gap-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--float-shadow);
+  transition: transform var(--ease), opacity var(--ease);
+}
+
+/* The panel slides out of view when it has no cards */
+#gap-panel:has(#gap-list:empty) {
+  transform: translateX(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gap-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+#gap-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+#gap-subheading {
+  margin: 1px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+#gap-toggle {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  transition: background 0.12s;
+}
+
+#gap-toggle:hover { background: var(--panel); }
+
+/* "Hide" shrinks the panel to its header */
+#gap-panel.collapsed { width: auto; }
+#gap-panel.collapsed #gap-list,
+#gap-panel.collapsed #gap-subheading { display: none; }
+#gap-panel.collapsed .gap-panel-head { align-items: center; border-bottom: none; }
+
+#gap-list {
+  overflow-y: auto;
+  padding: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+  transition: opacity 0.15s;
+}
+
+/* Fade the old cards while a search runs */
+body:has(#status:not(:empty)) #gap-list { opacity: 0.4; }
+
+/* ---------- Gap cards ---------- */
+
+.gap-card {
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.gap-card + .gap-card { margin-top: 2px; }
+.gap-card:hover { background: var(--panel); }
+
+.gap-card.selected,
+.gap-card.selected:hover {
+  cursor: default;
+  background: var(--accent-tint);
+  border-color: rgba(208, 58, 43, 0.3);
+}
+
+/* A card shows its title and two lines of the abstract. The selected card shows everything. */
+.gap-card:not(.selected) .gap-abstract {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gap-card:not(.selected) .gap-details { display: none; }
+
+.gap-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+/* The number badge has a dashed red border, like the ring on the map */
+.gap-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+  border: 1.5px dashed var(--accent);
+  border-radius: 50%;
+}
+
+.gap-card.selected .gap-number {
+  color: #fff;
+  background: var(--accent);
+  border-style: solid;
+}
+
+.gap-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+
+.gap-abstract {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.gap-card h4 { margin: 14px 0 4px; }
+
+.gap-reason {
+  margin: 0;
+  padding-left: 10px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+  border-left: 2px solid var(--line-2);
+}
+
+/* Paper rows: the title opens the paper card; "arXiv" opens the paper on arXiv */
+.paper-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(17, 17, 17, 0.06);
+}
+
+.paper-list li:last-child { border-bottom: none; }
+
+.paper-open {
+  flex: 1;
+  padding: 5px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: none;
+}
+
+.paper-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.paper-arxiv {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--faint);
+  text-decoration: none;
+}
+
+.paper-arxiv::after { content: " \2197"; } /* a north-east arrow */
+.paper-arxiv:hover { color: var(--text); }
+
+/* ---------- Paper card (bottom left) ---------- */
+
+#paper-card {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 3;
+  width: 360px;
+  max-width: calc(100% - 24px);
+  max-height: 50%;
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--float-shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition: opacity 0.2s, visibility 0.2s, transform 0.2s;
+}
+
+#paper-card.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#paper-id {
+  font: 11.5px var(--mono);
+  color: var(--faint);
+}
+
+#paper-close {
+  width: 24px;
+  height: 24px;
+  margin: 0 -6px 0 auto;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--faint);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+}
+
+#paper-close:hover { color: var(--text); background: var(--panel); }
+
+#paper-title {
+  margin: 6px 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+#paper-abstract {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+#paper-abstract:empty { display: none; }
+#paper-abstract.loading { color: var(--faint); }
+
+#paper-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+
+#paper-link::after { content: " \2197"; }
+#paper-link:hover { text-decoration-color: var(--text); }
+
+/* No motion for visitors who ask for less of it */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

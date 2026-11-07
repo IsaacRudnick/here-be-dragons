@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Here Be Dragons</title>
+  <!-- Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<!-- The "landing" class shows the start page. main.js removes it after the first search. -->
+<body class="landing">
+  <header id="top-bar">
+    <a id="home-link" class="brand" href="./" title="Back to the start page">
+      <!-- A small dashed circle, like the gap rings on the map -->
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Here Be Dragons</span>
+    </a>
+    <span id="mode-label"></span>
+  </header>
+
+  <!-- Start page: a white layer over the map, a title above the search box, and examples below it -->
+  <div id="landing-veil" aria-hidden="true"></div>
+
+  <section id="landing-head">
+    <h1>Find the gaps in computer science research</h1>
+    <p>Search a topic. The map marks the spots where no paper exists yet.</p>
+  </section>
+
+  <!-- The search box. It sits in the middle of the start page, then moves into the top bar. -->
+  <form id="search-form" role="search" autocomplete="off">
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M16.5 16.5 L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <input id="query-input" type="text" placeholder="Search a research topic" aria-label="Research topic" autocomplete="off" spellcheck="false">
+      <div id="method-switch" role="group" aria-label="Method">
+        <button type="button" class="method-button active" data-method="specter2" title="SPECTER2 compares meaning that it learned from citations">SPECTER2</button>
+        <button type="button" class="method-button" data-method="tfidf" title="TF-IDF compares the words that papers share">TF-IDF</button>
+      </div>
+      <button type="submit" id="search-button" aria-label="Find gaps" title="Find gaps" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12 H19 M13 6 L19 12 L13 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </form>
+
+  <section id="landing-foot">
+    <div class="examples">
+      <span class="examples-label">Try</span>
+      <div id="examples"></div>
+    </div>
+    <p class="landing-note">Each dot on the map is an arXiv paper. A red ring marks a <strong>gap</strong>: a spot where related papers surround an area, but no paper sits in the middle. For each gap, an AI model drafts the missing paper.</p>
+    <p class="landing-note faint">SPECTER2 compares meaning that it learned from citations. TF-IDF compares the words that papers share.</p>
+  </section>
+
+  <!-- The map fills the page under the top bar. Everything else floats over it. -->
+  <main id="map-container">
+    <canvas id="map-canvas"></canvas>
+    <div id="legend"></div>
+
+    <!-- Top center: the loading message and the error message -->
+    <div id="map-status">
+      <p id="status"></p>
+      <div id="error-notice" hidden></div>
+    </div>
+
+    <p id="map-hint">Scroll to zoom &middot; Drag to pan &middot; Click a dot to read it</p>
+    <div id="tooltip"></div>
+
+    <!-- Right: the gaps that the search found. The panel slides in when it has cards. -->
+    <aside id="gap-panel">
+      <div class="gap-panel-head">
+        <div>
+          <h2 id="gap-heading">Gaps</h2>
+          <p id="gap-subheading"></p>
+        </div>
+        <button type="button" id="gap-toggle">Hide</button>
+      </div>
+      <div id="gap-list"></div>
+    </aside>
+
+    <!-- Bottom left: the paper that the visitor clicked -->
+    <aside id="paper-card" aria-live="polite">
+      <div class="card-head">
+        <span class="label">Paper</span>
+        <span id="paper-id"></span>
+        <button type="button" id="paper-close" aria-label="Close">&times;</button>
+      </div>
+      <h3 id="paper-title"></h3>
+      <p id="paper-abstract"></p>
+      <a id="paper-link" target="_blank" rel="noopener">Open on arXiv</a>
+    </aside>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
