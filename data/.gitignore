@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+data/arxiv-metadata-oai-snapshot.json
+artifacts/
+*.npy
+*.npz
+*.joblib
