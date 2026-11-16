@@ -1,4 +1,4 @@
-"""Offline dimensionality reduction and UMAP artifact generation."""
+"""Offline dimensionality reduction, UMAP artifact generation, and the t-SNE map positions."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from sklearn.decomposition import IncrementalPCA, TruncatedSVD
 from tqdm import tqdm
 
 from config import ARTIFACTS_DIR
-from .preprocessing import get_category_rgb
+from .preprocessing import get_category_rgb, get_primary_category
 from .storage import load_embeddings
 
 _COMPONENTS = 64
@@ -74,7 +74,7 @@ def _fit_tfidf_svd(matrix, output_dir: Path, batch_size: int, random_state: int)
 
 def _fit_umap(
     vectors: np.ndarray,
-    colors: np.ndarray,
+    colors: np.ndarray | None,
     output_path: Path,
     model_path: Path,
     fit_sample_size: int,
@@ -82,7 +82,9 @@ def _fit_umap(
     min_dist: float,
     random_state: int,
     batch_size: int,
+    n_components: int = 2,
 ) -> None:
+    """Save the UMAP outputs of every row, followed by the row's colors when colors are given."""
     import umap
 
     count = vectors.shape[0]
@@ -103,7 +105,7 @@ def _fit_umap(
             np.random.default_rng(random_state).choice(count, sample_count, replace=False)
         )
     reducer = umap.UMAP(
-        n_components=2,
+        n_components=n_components,
         n_neighbors=min(n_neighbors, sample_count - 1),
         min_dist=min_dist,
         metric="euclidean",
@@ -114,17 +116,64 @@ def _fit_umap(
     )
     reducer.fit(vectors[sample_rows])
 
+    color_columns = 0 if colors is None else colors.shape[1]
     output = np.lib.format.open_memmap(
-        output_path, mode="w+", dtype=np.float32, shape=(count, 5)
+        output_path, mode="w+", dtype=np.float32, shape=(count, n_components + color_columns)
     )
     slices = list(_batch_slices(count, batch_size, minimum=1))
     for rows in tqdm(slices, desc=f"Transforming {output_path.stem}", unit="batches"):
         positions = reducer.transform(vectors[rows]).astype(np.float32, copy=False)
-        output[rows, :2] = positions
-        output[rows, 2:] = colors[rows]
+        output[rows, :n_components] = positions
+        if colors is not None:
+            output[rows, n_components:] = colors[rows]
     output.flush()
     del output
     joblib.dump(reducer, model_path)
+
+
+def _fit_tsne(
+    vectors: np.ndarray, output_path: Path, perplexity: float, max_iter: int, random_state: int
+) -> None:
+    """Save the 2D t-SNE position of every row, for the website's map.
+
+    t-SNE keeps each paper next to its most similar papers. With 700,000 papers, UMAP does not:
+    a paper's nearest dot on a UMAP map is about its 4,000th most similar paper, and on a t-SNE map about its 10th.
+    t-SNE has no transform step, so it lays out every row in one run.
+    With 700,000 papers, 2,000 rounds put 3.7% of nearby dots outside a paper's most similar 1%. 1,000 rounds put 4.7% there.
+    """
+    from sklearn.manifold import TSNE
+
+    print("Fitting SPECTER2 t-SNE for the map (about 70 min for 700,000 papers on an i7-12700K)...", flush=True)
+    positions = TSNE(
+        n_components=2,
+        perplexity=min(perplexity, vectors.shape[0] - 1),
+        max_iter=max_iter,
+        init="pca",
+        random_state=random_state,
+        n_jobs=-1,
+    ).fit_transform(np.asarray(vectors))
+    np.save(output_path, positions.astype(np.float32))
+
+
+def _write_map_points(
+    arxiv_ids: list[str],
+    categories: list[str],
+    xy: np.ndarray,
+    rgb: np.ndarray,
+    output_path: Path,
+) -> None:
+    """Write the website's map file: one list per field, in row order, rounded to 4 decimals."""
+    # float64 before rounding, so JSON writes 1.2345 and not the float32 value 1.2345000505447388.
+    xy = np.round(np.asarray(xy, dtype=np.float64), 4)
+    rgb = np.round(np.asarray(rgb, dtype=np.float64), 4)
+    map_points = {
+        "id": arxiv_ids,
+        "x": xy[:, 0].tolist(),
+        "y": xy[:, 1].tolist(),
+        "color": rgb.tolist(),
+        "category": [get_primary_category(value) for value in categories],
+    }
+    output_path.write_text(json.dumps(map_points, separators=(",", ":")), encoding="utf-8")
 
 
 def make_projections(
@@ -134,8 +183,13 @@ def make_projections(
     umap_n_neighbors: int = 15,
     umap_min_dist: float = 0.1,
     random_state: int = 42,
+    tsne_perplexity: float = 30,
+    tsne_max_iter: int = 2000,
 ) -> Path:
-    """Build and save 64D vectors and category-colored 2D UMAP artifacts."""
+    """Build and save 64D vectors, category-colored 2D UMAP artifacts, and the website's map file.
+
+    The map file takes its positions from t-SNE and its dot colors from a 3D UMAP run.
+    """
     artifacts_dir = Path(artifacts_dir)
     if projection_batch_size < _COMPONENTS:
         raise ValueError(f"projection_batch_size must be at least {_COMPONENTS}")
@@ -147,13 +201,13 @@ def make_projections(
             stage = Path(temporary_dir)
             connection = sqlite3.connect(artifacts_dir / "documents.sqlite3")
             try:
-                categories = [
-                    row[0] for row in connection.execute(
-                        "SELECT categories FROM documents ORDER BY row_index"
-                    )
-                ]
+                rows = connection.execute(
+                    "SELECT arxiv_id, categories FROM documents ORDER BY row_index"
+                ).fetchall()
             finally:
                 connection.close()
+            arxiv_ids = [row[0] for row in rows]
+            categories = [row[1] for row in rows]
             if len(categories) != count:
                 raise ValueError("Category metadata row count does not match vector artifacts")
             colors = np.asarray([get_category_rgb(value) for value in categories], dtype=np.float32)
@@ -174,7 +228,21 @@ def make_projections(
                 stage / "tfidf_umap_model.joblib", umap_fit_sample_size,
                 umap_n_neighbors, umap_min_dist, random_state, projection_batch_size,
             )
-            del specter2_64, tfidf_64, colors
+            # A separate 3D run gives the map's dot colors.
+            _fit_umap(
+                specter2_64, None, stage / "specter2_umap_3d.npy",
+                stage / "specter2_umap_3d_model.joblib", umap_fit_sample_size,
+                umap_n_neighbors, umap_min_dist, random_state, projection_batch_size,
+                n_components=3,
+            )
+            # t-SNE gives the map positions, because it keeps similar papers next to each other.
+            _fit_tsne(specter2_64, stage / "specter2_tsne.npy", tsne_perplexity, tsne_max_iter, random_state)
+            specter2_tsne = np.load(stage / "specter2_tsne.npy", mmap_mode="r")
+            specter2_umap_3d = np.load(stage / "specter2_umap_3d.npy", mmap_mode="r")
+            _write_map_points(
+                arxiv_ids, categories, specter2_tsne, specter2_umap_3d, stage / "map_points.json",
+            )
+            del specter2_64, tfidf_64, colors, specter2_tsne, specter2_umap_3d
 
             manifest = json.loads((artifacts_dir / "manifest.json").read_text(encoding="utf-8"))
             manifest["projections"] = {
@@ -183,12 +251,16 @@ def make_projections(
                 "specter2_reducer": "IncrementalPCA",
                 "tfidf_reducer": "TruncatedSVD",
                 "umap_dimensions": 2,
+                "color_umap_dimensions": 3,
                 "umap_fit_sample_size": min(count, umap_fit_sample_size),
                 "umap_n_neighbors": min(umap_n_neighbors, min(count, umap_fit_sample_size) - 1),
                 "umap_min_dist": umap_min_dist,
                 "random_state": random_state,
                 "category_color_source": "primary listed ArXiv category family",
                 "category_rgb_range": [0.0, 1.0],
+                "map_positions": "t-SNE of specter2_64 (specter2_tsne.npy)",
+                "tsne_perplexity": min(tsne_perplexity, count - 1),
+                "tsne_max_iter": tsne_max_iter,
             }
             (stage / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
@@ -197,7 +269,8 @@ def make_projections(
                 "specter2_64.npy", "tfidf_64.npy", "category_rgb.npy",
                 "specter2_umap.npy", "tfidf_umap.npy", "specter2_incremental_pca.joblib",
                 "tfidf_truncated_svd.joblib", "specter2_umap_model.joblib",
-                "tfidf_umap_model.joblib", "manifest.json",
+                "tfidf_umap_model.joblib", "specter2_umap_3d.npy",
+                "specter2_umap_3d_model.joblib", "specter2_tsne.npy", "map_points.json", "manifest.json",
             )
             for name in artifact_names:
                 os.replace(stage / name, artifacts_dir / name)

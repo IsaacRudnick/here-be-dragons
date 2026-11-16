@@ -61,6 +61,12 @@ _PHYSICS_CATEGORY_ROOTS = {
 }
 
 
+def get_primary_category(categories: str | None) -> str:
+    """Return the first listed ArXiv category, such as "cs.RO"."""
+    listed = (categories or "").split()
+    return listed[0] if listed else ""
+
+
 def get_category_family(categories: str | None) -> str:
     """Classify the first listed ArXiv category into a stable broad family."""
     primary = (categories or "").split(maxsplit=1)
@@ -80,8 +86,12 @@ def get_category_rgb(categories: str | None) -> tuple[float, float, float]:
 def iter_arxiv_papers(
     dataset_path: str | Path,
     cutoff: date = date(2025, 12, 31),
+    chosen_categories: list[str] | None = None,
 ) -> Iterator[Paper]:
-    """Yield valid papers through the cutoff, parsing one JSONL record at a time."""
+    """Yield valid papers through the cutoff, parsing one JSONL record at a time.
+
+    When chosen_categories is given, only papers whose first listed category is in it are kept.
+    """
     path = Path(dataset_path)
     with path.open("r", encoding="utf-8", errors="replace") as source:
         for line_number, line in enumerate(tqdm(source, desc="Reading ArXiv JSONL", unit="lines"), 1):
@@ -125,6 +135,10 @@ def iter_arxiv_papers(
             categories = record.get("categories")
             if not isinstance(categories, str):
                 categories = ""
+            # Only the first listed category counts. To also keep cross-listed papers, use
+            # `not set(categories.split()) & set(chosen_categories)` as the skip test instead.
+            if chosen_categories is not None and get_primary_category(categories) not in chosen_categories:
+                continue
 
             raw_id = record["id"].strip()
             id_version = re.search(r"v(\d+)$", raw_id)

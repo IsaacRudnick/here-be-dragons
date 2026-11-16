@@ -1,171 +1,157 @@
-# ArXiv Information Retrieval Artifacts
+# Data
 
-This project creates reusable SPECTER2 and TF-IDF representations for ArXiv papers first submitted on or before **December 31, 2025**. The JSONL corpus is streamed during ingestion; output rows are ordered by source-file order after filtering.
+This folder turns the arXiv metadata snapshot into files that the engine and the website use. It also gives the engine one function, `encode_query`, that turns a search query into a vector.
 
-## Data And Document Identity
+## For the engine
 
-The source file is `data/arxiv-metadata-oai-snapshot.json`, with one JSON object per line. The first entry in `versions` (`versions[0].created`) is treated as the original submission date. `update_date` is not used for filtering. The cutoff is inclusive. Malformed JSON, invalid or missing first-version dates, missing IDs, and missing or empty titles/abstracts are reported and skipped.
+### Get the files
 
-The unique key for every paper is its canonical, versionless ArXiv ID from the record's `id` field:
+Get the built `artifacts/` folder from Isaac, and put it at `data/artifacts/`. You can also build it yourself (see [Build the files](#build-the-files)).
 
-```python
-from src.preprocessing import canonicalize_arxiv_id
+The engine needs these 6 files. Every file with one row per paper uses the same row order.
 
-arxiv_id = canonicalize_arxiv_id(paper["id"])
+| File | What it holds |
+| --- | --- |
+| `documents.sqlite3` | The paper table `documents`: `arxiv_id`, `row_index`, `title`, `abstract`, `first_submitted`, `categories` |
+| `specter2_64.npy` | One 64-number SPECTER2 vector per paper, float32, shape `(papers, 64)` |
+| `tfidf_64.npy` | One 64-number TF-IDF vector per paper, float32, shape `(papers, 64)` |
+| `specter2_incremental_pca.joblib` | The model that compresses SPECTER2 vectors to 64 numbers. `encode_query` loads it. |
+| `vectorizer.joblib` | The fitted TF-IDF vocabulary and word weights. `encode_query` loads it. |
+| `tfidf_truncated_svd.joblib` | The model that compresses TF-IDF vectors to 64 numbers. `encode_query` loads it. |
+
+The website needs one more file, `map_points.json`. Copy it to `website/data/`.
+
+### Install the packages
+
+Use Python 3.10 or newer. Use one virtual environment at the repository root for the engine and this folder. From the repository root, on macOS or Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r data/requirements.txt
 ```
 
-The shared `canonicalize_arxiv_id` function normalizes this ID (including removing a trailing version suffix) and uses it as the SQLite primary key and lookup key for every representation. If multiple JSONL records have the same canonical ID, the builder keeps one record: the highest version number wins, then the record with the latest version creation timestamp; if those also tie, the later JSONL line wins. The selected record supplies the title, abstract, first-submission date, and categories, and only one embedding row is generated. Each canonical ID keeps the row position of its first appearance in the source file. Different ArXiv IDs remain distinct even if their titles and abstracts are identical.
-
-The ArXiv ID is the key, not model input. The title and abstract remain the paper content used to generate representations: TF-IDF uses `title + " " + abstract`; SPECTER2 input joins the title and abstract with the tokenizer's separator token, as specified by [AllenAI's SPECTER2 model card](https://huggingface.co/allenai/specter2) and [official repository](https://github.com/allenai/SPECTER2). Corpus and new-paper embedding use the same SPECTER2 input formatter.
-
-## Model Procedure
-
-The implementation uses the `allenai/specter2_base` encoder with the `allenai/specter2` proximity/retrieval adapter. AllenAI's documented procedure pools `last_hidden_state[:, 0, :]` (the CLS/first token), not the mean of token vectors. The model runs in evaluation mode under `torch.inference_mode()`, uses truncation at 512 tokens, batches documents, selects CUDA when available, and otherwise falls back to CPU. SPECTER2 vectors are float32 and are **not L2-normalized**. TF-IDF uses scikit-learn's default L2 normalization and float32 values.
-
-## Installation
-
-Use Python 3.10 or newer. From the project root:
+On Windows, in PowerShell:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r data\requirements.txt
 ```
 
-The first SPECTER2 run downloads the model and adapter from Hugging Face. For CUDA, install a PyTorch build compatible with the machine's CUDA setup using the [official PyTorch selector](https://pytorch.org/get-started/locally/) before installing the remaining requirements. CPU execution is supported but substantially slower.
+Activate the environment again in each new terminal.
 
-## Generate Artifacts
+The engine does not need a GPU. On the CPU, the first SPECTER2 query takes about 6 s, because it loads the model. After that, each SPECTER2 query takes about 25 ms, and each TF-IDF query takes about 2 ms.
 
-From the project root, run:
+The first SPECTER2 query also downloads the model from Hugging Face. On Windows, the download can stop with `WinError 1314`. If it does, run this command once, and then try again:
 
 ```powershell
-python -m src build --batch-size 32
+python -c "from huggingface_hub import snapshot_download; snapshot_download('allenai/specter2', max_workers=1)"
 ```
 
-Optional arguments:
+The message "There are adapters available but none are activated for the forward pass" is harmless. The model shows it while it loads.
 
-```powershell
-python -m src build --dataset data/arxiv-metadata-oai-snapshot.json --artifacts artifacts --batch-size 16 --device cuda --max-length 512
-```
+### Use the files
 
-Omit `--device` for automatic CUDA/CPU selection. Reduce batch size if GPU memory is limited. Generation is intentionally opt-in; it processes the full 5.67 GB source snapshot and downloads model weights. Failures during reading, embedding, or vectorization leave previous outputs untouched. Final installation replaces files individually. A subsequent run starts from the beginning; batch-level resume is not implemented.
-
-The build is also available as a Python function:
+The code imports `config` and `src` from this folder. So add this folder to the Python path first.
 
 ```python
-from src.embeddings import make_embeddings
+import sqlite3
+import sys
 
-artifacts = make_embeddings(
-	dataset_path="data/arxiv-metadata-oai-snapshot.json",
-	artifacts_dir="artifacts",
-	batch_size=32,
-)
-print(artifacts.document_count, artifacts.embedding_dimension)
+import numpy as np
+
+DATA_DIR = "/path/to/here-be-dragons/data"  # change to the path on your computer
+sys.path.insert(0, DATA_DIR)
+from src.query import encode_query
+
+# Row i of each vector file belongs to the paper ids[i].
+vectors = np.load(f"{DATA_DIR}/artifacts/specter2_64.npy")  # or tfidf_64.npy
+papers = sqlite3.connect(f"{DATA_DIR}/artifacts/documents.sqlite3", check_same_thread=False)
+ids = [row[0] for row in papers.execute("SELECT arxiv_id FROM documents ORDER BY row_index")]
+
+# Turn a query into a 64-number vector. The method is "specter2" or "tfidf".
+query = encode_query("robotic manipulation of thin objects", "specter2")  # float32, shape (64,)
+
+# Get the title and abstract of one paper, for /paper.
+title, abstract = papers.execute(
+    "SELECT title, abstract FROM documents WHERE arxiv_id = ?", ("0704.0047",)
+).fetchone()
 ```
 
-## Build 64D And UMAP Artifacts
+- **The paper IDs** are strings, exactly as arXiv writes them, without a version, such as `"0704.0047"` or `"cs/0701001"`. `map_points.json` uses the same strings.
+- **The query vectors** come from the same code and the same saved models as the paper vectors. So a query and a paper are in the same 64-number space.
+- **The vectors** are not normalized to length 1.
+- **`encode_query`** always reads its models from `data/artifacts/`. `ARTIFACTS_DIR` in `config.py` sets that path.
+- **`check_same_thread=False`** lets the threads of a web server share one connection. Without it, Python's `sqlite3` module raises an error for each lookup from another thread.
 
-After the original vectors and TF-IDF matrix have been generated, run the separate projection stage:
+### Which papers are in the table
 
-```powershell
-python -m src projections --projection-batch-size 4096 --umap-fit-sample-size 100000
-```
+The table holds each paper with a computer science category listed first, such as `cs.RO`. `CATEGORIES` in `config.py` lists the 40 categories. The table also leaves out papers first submitted after December 31, 2025, and papers with no title or abstract. It has one row per arXiv ID.
 
-This fits a 64-component `IncrementalPCA` for dense SPECTER2 in batches and a 64-component `TruncatedSVD` directly on sparse TF-IDF. It then fits two seeded 2D UMAP models using at most 100,000 rows each and transforms all documents in batches. The 64D reductions and UMAP coordinates are generated once and saved; lookup calls do not fit or transform models. UMAP is stochastic in general; the fixed `--random-state` makes this build reproducible for a given input, dependency stack, and hardware, though exact results can vary across library versions.
+## Build the files
 
-The UMAP getters return `[x, y, red, green, blue]`. `x` and `y` are learned coordinates; RGB values come from the first category listed in the ArXiv record, mapped to a fixed broad-family palette and normalized to `[0, 1]`. Current families are computer science (`cs`), mathematics (`math`), physics (including `hep-ph`, `astro-ph`, `cond-mat`, and related roots), quantitative biology (`q-bio`), quantitative finance (`q-fin`), statistics (`stat`), economics (`econ`), electrical engineering and systems (`eess`), and a neutral `other` fallback. For multi-category papers, the first listed category wins. Category family and color are descriptive metadata, not learned UMAP dimensions.
+Only the person who builds the files needs this section. The build uses a GPU and takes about 4.5 hours for the full data. These steps are for Windows with an NVIDIA GPU. A Mac has no NVIDIA GPU, so SPECTER2 would run on the CPU there.
 
-Projection artifacts are stored beside the original vectors:
+1. Remove the CPU-only PyTorch that `requirements.txt` installs on Windows:
 
-- `specter2_64.npy` and `tfidf_64.npy`: float32 arrays with shape `(documents, 64)`.
-- `specter2_umap.npy` and `tfidf_umap.npy`: float32 arrays with shape `(documents, 5)` containing XY plus category RGB.
-- `category_rgb.npy`: shared RGB values, shape `(documents, 3)`.
-- `specter2_incremental_pca.joblib`, `tfidf_truncated_svd.joblib`, and the two UMAP model files: fitted reducers for future transformations.
+   ```powershell
+   python -m pip uninstall -y torch
+   ```
 
-Projection generation requires the current SQLite schema, including the category column. If the index does not match it, rebuild the base artifacts from the source dataset before generating projections. The reduction and UMAP fitting steps require at least 64 documents and at least 64 TF-IDF features; UMAP requires at least three documents.
+2. Run `nvidia-smi`, and read the `CUDA UMD Version` in its header.
+3. Install the newest PyTorch CUDA build that is not above that version. For example, version 13.3 takes `cu132`. The [PyTorch selector](https://pytorch.org/get-started/locally/) lists the builds.
 
-### Memory And Runtime
+   ```powershell
+   python -m pip install torch --index-url https://download.pytorch.org/whl/cu132
+   ```
 
-The dense array is written in batches through a NumPy memory map, and TF-IDF is stored as a compressed sparse matrix. Nevertheless, the full-corpus `TfidfVectorizer.fit_transform` requires all document strings and the fitted sparse corpus in memory. This can require many gigabytes of RAM for the complete snapshot, in addition to disk space for the output arrays and matrices. The SPECTER2 base is expected to produce 768-dimensional vectors; the implementation reads `hidden_size` from the loaded model and records the actual dimension in the manifest. Ensure adequate free disk space before starting. The large dataset and generated artifacts are excluded from Git.
+4. Check the GPU. This command must print `True`:
 
-## Artifacts
+   ```powershell
+   python -c "import torch; print(torch.cuda.is_available())"
+   ```
 
-`artifacts/` contains:
+5. From this `data/` folder, download the snapshot from Kaggle. The download needs no Kaggle account. The snapshot goes to `data/data/arxiv-metadata-oai-snapshot.json`, and git ignores it.
 
-- `specter2_embeddings.npy`: float32 dense matrix, memory-mappable, shape `(documents, embedding_dimension)`.
-- `tfidf_matrix.npz`: compressed SciPy CSR matrix, shape `(documents, vocabulary_size)`.
-- `documents.sqlite3`: canonical ArXiv ID primary key, row index, title, abstract, submission date, and categories.
-- `vectorizer.joblib`: fitted `TfidfVectorizer` for consistent new-document transforms.
-- `vocabulary.json` and `idf_weights.npy`: explicit vocabulary and IDF data.
-- `manifest.json`: row count, model, pooling, cutoff, order, and normalization details.
+   ```powershell
+   curl.exe -L -o arxiv.zip https://www.kaggle.com/api/v1/datasets/download/Cornell-University/arxiv
+   python -c "import zipfile; zipfile.ZipFile('arxiv.zip').extractall('data')"
+   Remove-Item arxiv.zip
+   ```
 
-The single SQLite `row_index` aligns the dense SPECTER2 and sparse TF-IDF rows. Dense vectors are memory-mapped on load. The TF-IDF CSR matrix is loaded into memory for efficient repeated row access. Artifact loading checks file presence, row counts, row-index continuity, embedding dimensions, and TF-IDF feature-space consistency.
+6. From this `data/` folder, run the two build steps:
 
-## Use The APIs
+   ```powershell
+   python -m src build --batch-size 32
+   python -m src projections
+   ```
 
-Load the saved resources once. The loaded store can be passed explicitly to lookups; without it, the lookup helpers lazily load the default `artifacts/` directory. Precomputed lookups take an ArXiv ID, not title/abstract.
+The build cannot continue after a stop. A stop means a new start.
 
-```python
-from src.storage import load_embeddings
-from src.specter2 import (
-	get_paper_specter2,
-	get_specter2_64,
-	get_specter2_umap,
-	make_paper_to_specter2,
-)
-from src.tfidf import (
-	get_paper_tf_idf,
-	get_tfidf_truncated,
-	get_tfidf_umap,
-	transform_new_document,
-)
+<sub>Times from one full build in November 2026: 699,120 papers, an NVIDIA RTX 3060 (12 GB), an Intel Core i7-12700K, and 64 GB of RAM. `build` took about 3 h 6 min. The paper table took 1.5 min, TF-IDF took 1.5 min, and SPECTER2 took 3 h 3 min (64 papers per second at `--batch-size 32`). `projections` took about 85 min. PCA and SVD took 6.5 min, each of the 3 UMAP runs took about 3 min, and t-SNE took 68 min (2,000 rounds) on all CPU cores.</sub>
 
-store = load_embeddings()
-title = "A paper title"
-abstract = "The paper abstract."
-arxiv_id = "0708.0094"
+### What the build does
 
-# Precomputed rows; these do not run the SPECTER2 model or refit TF-IDF.
-specter2_vector = get_paper_specter2(arxiv_id, store)
-tfidf_row = get_paper_tf_idf(arxiv_id, store)
-specter2_64 = get_specter2_64(arxiv_id, store)
-tfidf_64 = get_tfidf_truncated(arxiv_id, store)
-specter2_plot = get_specter2_umap(arxiv_id, store)
-tfidf_plot = get_tfidf_umap(arxiv_id, store)
+- **`build`** reads the snapshot, keeps the papers in `CATEGORIES`, and writes the paper table. If an ID shows up more than once, it keeps the latest version. Then it fits TF-IDF on `title + " " + abstract`. Last, it computes a 768-number SPECTER2 vector for each paper with `allenai/specter2_base` and the `allenai/specter2` adapter.
+- **`projections`** compresses the SPECTER2 vectors to 64 numbers with PCA, and the TF-IDF vectors with truncated SVD. Then it runs UMAP three times: 2D on SPECTER2, 2D on TF-IDF, and 3D on SPECTER2. The 3D run gives the map colors. Then t-SNE lays out the 64-number SPECTER2 vectors in 2D, and gives the map positions (`specter2_tsne.npy`). Last, it writes `map_points.json`.
+- **Why t-SNE gives the map positions:** a visitor judges the map by the dots next to a paper. On the 2D UMAP map, a paper's nearest dot is typically its 4,273rd most similar paper out of 699,120, and 4 of its 10 nearest dots fall outside its most similar 1%. On the t-SNE map, the nearest dot is typically the 10th most similar paper, and fewer than 1 of 25 nearby dots falls outside the most similar 1%. Both maps keep the large-scale layout equally well.
+- **Why t-SNE runs 2,000 rounds:** in each round, t-SNE moves every dot toward the dots of similar papers and away from the others. After 1,000 rounds, the nearest dot is typically the 36th most similar paper, and 4.7% of the 10 nearest dots fall outside the most similar 1%. After 2,000 rounds, these numbers are the 10th paper and 3.7%. The extra rounds take about 30 min.
 
-# Embed a new paper with the loaded-once SPECTER2 model and proximity adapter.
-new_specter2_vector = make_paper_to_specter2(title, abstract)
+The other files in `artifacts/` are the full-size vectors, the UMAP outputs and models, and a build summary (`manifest.json`). The engine does not use them. `src/storage.py` has lookup functions for them.
 
-# Transform a new paper in the already-fitted corpus vocabulary.
-new_tfidf_row = transform_new_document(title, abstract, store)
+### Topic labels (optional)
 
-# Retrieve all stored metadata and representations together (requires projections).
-paper_record = store.get_paper_record(arxiv_id)
-print(paper_record.title, paper_record.category)
-print(paper_record.specter2_embedding.shape, paper_record.tfidf_vector.shape)
-print(paper_record.specter2_umap, paper_record.tfidf_umap)
-```
+The website can show topic names over regions of the map. The build does not make them yet.
 
-`get_paper_specter2` returns a one-dimensional NumPy vector. `get_paper_tf_idf` and `transform_new_document` return one-row CSR sparse matrices. Stored getters take an ArXiv ID (a version suffix is optional); a missing ID raises `KeyError`. Lookup does not silently compute a replacement. `make_paper_to_specter2(title, abstract)` and `transform_new_document(title, abstract, store)` use title and abstract to generate representations for new content; they do not look up an existing paper. `store.get_paper_record(arxiv_id)` returns a `PaperArtifactRecord` containing the canonical ID, title, abstract, categories, row index, original vectors, category RGB, both 64D vectors, and both UMAP values. This complete record requires the projection stage.
+1. From this `data/` folder, run `python map_regions.py`. It writes `artifacts/map_regions.json`: 24 large and 200 small regions of the map, each with its top words and 20 sample titles. It takes about 1 min.
+2. Name each region in `artifacts/map_region_names.json`, as `{"1-0": "Algorithms and complexity", ...}`. TODO: the names are placeholders written with Claude's help for now. The LLM API step will write them.
+3. Run `python map_regions.py` again. It writes `artifacts/map_labels.json`. Copy it to `website/data/`. TODO: commit the website code that draws the labels. Until then, the website ignores this file.
 
-The two `*_64` getters return float32 arrays of shape `(64,)`; the two UMAP getters return float32 arrays of shape `(5,)`. They require the projection stage to have completed. Existing artifacts without projections can still serve the original full-dimension lookups, but projection getters raise an informative `FileNotFoundError` until projections are built.
+## Test
 
-`make_tf_idf(documents, output_dir=None)` is also available for fitting a separate corpus. Pass title-plus-abstract texts; it returns `(tfidf_vectors, vocabulary, idf_weights)` and, when `output_dir` is provided, saves the matrix, vectorizer, vocabulary, and IDF array:
+From this `data/` folder, on any system:
 
-```python
-from src.tfidf import make_tf_idf
-
-documents = ["Graph paper Abstract about graph retrieval.", "Neural paper Abstract about ranking."]
-tfidf_vectors, vocabulary, idf_weights = make_tf_idf(documents, output_dir="my_tfidf")
-```
-
-## Rerun And Test
-
-Rerun the build command after changing the source dataset or project cutoff. Outputs are built in a temporary directory and moved into place only after generation and validation succeed. For basic tests that do not download or load SPECTER2:
-
-```powershell
+```bash
 python -m unittest discover -s tests
 ```
-
-The tests cover canonical/versionless ID handling, latest-version deduplication, separate retrieval for papers with identical title/abstract text, first-version inclusive date filtering, aligned artifact rows, and TF-IDF row/vocabulary dimensions.

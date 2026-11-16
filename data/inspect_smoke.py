@@ -5,10 +5,11 @@ from pathlib import Path
 
 import numpy as np
 
+from config import CATEGORIES
 from src.storage import load_embeddings
 from src.specter2 import get_paper_specter2
 from src.tfidf import get_paper_tf_idf
-from src.preprocessing import canonicalize_arxiv_id, get_category_rgb
+from src.preprocessing import canonicalize_arxiv_id, get_category_rgb, get_primary_category
 
 
 # ============================================================
@@ -32,6 +33,11 @@ papers = [
     json.loads(line)
     for line in sample_path.read_text(encoding="utf-8").splitlines()
     if line.strip()
+]
+# Keep only the sample papers in the chosen categories; the build skips the others.
+papers = [
+    paper for paper in papers
+    if get_primary_category(paper.get("categories")) in CATEGORIES
 ]
 
 if not 0 <= DOCUMENT_INDEX < len(papers):

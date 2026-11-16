@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from typing import Iterator
 
-from config import ARTIFACTS_DIR, DATASET_PATH, DATE_CUTOFF, SPECTER2_MAX_LENGTH
+from config import ARTIFACTS_DIR, CATEGORIES, DATASET_PATH, DATE_CUTOFF, SPECTER2_MAX_LENGTH
 from .preprocessing import Paper, iter_arxiv_papers, make_tfidf_text
 from .specter2 import encode_papers_to_npy
 from .tfidf import make_tf_idf
@@ -39,6 +39,7 @@ def make_embeddings(
     batch_size: int = 32,
     device: str | None = None,
     max_length: int = SPECTER2_MAX_LENGTH,
+    categories: list[str] | None = CATEGORIES,
 ) -> ArtifactPaths:
     """Build aligned SPECTER2 and TF-IDF artifacts for the filtered corpus."""
     artifacts_dir = Path(artifacts_dir)
@@ -63,7 +64,7 @@ def make_embeddings(
                     categories TEXT NOT NULL
                 )"""
             )
-            for paper in iter_arxiv_papers(dataset_path, cutoff):
+            for paper in iter_arxiv_papers(dataset_path, cutoff, categories):
                 connection.execute(
                     """INSERT INTO candidates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(arxiv_id) DO UPDATE SET
@@ -121,12 +122,16 @@ def make_embeddings(
             connection.commit()
 
             # sklearn's full-corpus fit needs all document strings at once.
+            # TF-IDF runs before SPECTER2, so a TF-IDF failure cannot discard finished GPU work.
             documents = [
                 make_tfidf_text(title, abstract)
                 for title, abstract in connection.execute(
                     "SELECT title, abstract FROM documents ORDER BY row_index"
                 )
             ]
+            tfidf_matrix, vocabulary, idf_weights = make_tf_idf(documents, output_dir=stage)
+            if tfidf_matrix.shape[0] != count or len(vocabulary) != len(idf_weights):
+                raise ValueError("Generated TF-IDF artifacts failed row or vocabulary validation")
             dimension = encode_papers_to_npy(
                 _papers_from_database(connection),
                 count=count,
@@ -135,9 +140,6 @@ def make_embeddings(
                 max_length=max_length,
                 device=device,
             )
-            tfidf_matrix, vocabulary, idf_weights = make_tf_idf(documents, output_dir=stage)
-            if tfidf_matrix.shape[0] != count or len(vocabulary) != len(idf_weights):
-                raise ValueError("Generated TF-IDF artifacts failed row or vocabulary validation")
         finally:
             connection.close()
 

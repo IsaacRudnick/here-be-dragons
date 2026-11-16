@@ -1,7 +1,7 @@
 // The map: draws every paper as a dot, and draws the gap rings and the query star.
 //
 // The library (regl-scatterplot) draws the dots with WebGL. It needs every position between -1 and 1,
-// so normalizePositions() turns the raw UMAP positions into these "map units".
+// so normalizePositions() turns the raw t-SNE positions into these "map units".
 // Rings, the star, and the highlight ring are "annotations": lines that the library draws over the dots,
 // in the same map units. Every change to them goes through redraw().
 // main.js calls the exported functions: initMap, showResults, selectGap, highlightPaper, clearResults.

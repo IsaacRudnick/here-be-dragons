@@ -16,6 +16,7 @@ from src.preprocessing import (
     get_category_rgb,
     iter_arxiv_papers,
 )
+from src.query import encode_query
 from src.storage import load_embeddings
 from src.tfidf import make_tf_idf
 
@@ -56,6 +57,24 @@ class PreprocessingTests(unittest.TestCase):
             papers = list(iter_arxiv_papers(dataset, date(2025, 12, 31)))
 
         self.assertEqual([paper.arxiv_id for paper in papers], ["before-cutoff"])
+
+    def test_category_filter_uses_first_listed_category(self):
+        records = [
+            {
+                "id": f"paper-{index}",
+                "title": "A paper",
+                "abstract": "Its abstract",
+                "categories": categories,
+                "versions": [{"created": "Wed, 1 Jan 2025 00:00:00 GMT"}],
+            }
+            for index, categories in enumerate(["cs.RO", "math.OC cs.RO", "cs.CV cs.RO"])
+        ]
+        with tempfile.TemporaryDirectory() as temporary_dir:
+            dataset = Path(temporary_dir) / "categories.jsonl"
+            dataset.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+            papers = list(iter_arxiv_papers(dataset, chosen_categories=["cs.RO"]))
+
+        self.assertEqual([paper.arxiv_id for paper in papers], ["paper-0"])
 
     def test_parser_ranks_latest_version_metadata(self):
         record = {
@@ -120,7 +139,7 @@ class PreprocessingTests(unittest.TestCase):
             dataset = root / "sample.jsonl"
             dataset.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
             with patch("src.embeddings.encode_papers_to_npy", side_effect=fake_encoder):
-                make_embeddings(dataset, root / "artifacts", batch_size=1)
+                make_embeddings(dataset, root / "artifacts", batch_size=1, categories=None)
 
             artifacts_dir = root / "artifacts"
             store = load_embeddings(artifacts_dir)
@@ -228,7 +247,7 @@ class PreprocessingTests(unittest.TestCase):
             dataset.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
             artifacts_dir = root / "artifacts"
             with patch("src.embeddings.encode_papers_to_npy", side_effect=fake_encoder):
-                result = make_embeddings(dataset, artifacts_dir)
+                result = make_embeddings(dataset, artifacts_dir, categories=None)
 
             self.assertEqual(result.document_count, 1)
             self.assertEqual(encoded_papers, [
@@ -272,7 +291,7 @@ class PreprocessingTests(unittest.TestCase):
             artifacts_dir = root / "artifacts"
             dataset.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
             with patch("src.embeddings.encode_papers_to_npy", side_effect=fake_encoder):
-                make_embeddings(dataset, artifacts_dir, batch_size=8)
+                make_embeddings(dataset, artifacts_dir, batch_size=8, categories=None)
 
             make_projections(
                 artifacts_dir=artifacts_dir,
@@ -293,6 +312,18 @@ class PreprocessingTests(unittest.TestCase):
                 np.testing.assert_allclose(
                     store.get_tfidf_umap(key)[2:], get_category_rgb("hep-ph"), atol=1e-7
                 )
+
+                map_points = json.loads((artifacts_dir / "map_points.json").read_text(encoding="utf-8"))
+                self.assertEqual(len(map_points["id"]), 72)
+                self.assertEqual(map_points["id"][17], key)
+                self.assertEqual(map_points["category"][17], "hep-ph")
+                self.assertEqual(len(map_points["color"][17]), 3)
+
+                # A query with a paper's text must get that paper's stored 64D vector.
+                record = records[17]
+                with patch("src.query.ARTIFACTS_DIR", artifacts_dir):
+                    query_vector = encode_query(f"{record['title']} {record['abstract']}", "tfidf")
+                np.testing.assert_allclose(query_vector, store.get_tfidf_truncated(key), atol=1e-5)
             finally:
                 store.close()
 

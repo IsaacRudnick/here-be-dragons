@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 
+from config import CATEGORIES
+from src.preprocessing import get_primary_category
 from src.storage import load_embeddings
 from src.specter2 import get_paper_specter2
 from src.tfidf import get_paper_tf_idf, transform_new_document
@@ -11,8 +13,11 @@ from src.tfidf import get_paper_tf_idf, transform_new_document
 sample_path = Path(os.environ["TEMP"]) / "arxiv-smoke.jsonl"
 artifact_path = Path(os.environ["TEMP"]) / "arxiv-artifacts-smoke"
 
-paper = json.loads(
-    sample_path.read_text(encoding="utf-8").splitlines()[0]
+# Use the first sample paper in the chosen categories; the build skips the others.
+paper = next(
+    record
+    for record in map(json.loads, sample_path.read_text(encoding="utf-8").splitlines())
+    if get_primary_category(record.get("categories")) in CATEGORIES
 )
 
 # Load saved embeddings

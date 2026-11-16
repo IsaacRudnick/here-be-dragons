@@ -178,7 +178,8 @@ def load_embeddings(artifacts_dir: str | Path = ARTIFACTS_DIR) -> EmbeddingStore
     if vectorizer.norm != "l2" or vectorizer.dtype != np.float32:
         raise ValueError("Saved TF-IDF vectorizer configuration is incompatible with this project")
 
-    connection = sqlite3.connect(directory / "documents.sqlite3")
+    # A web server may call lookups from worker threads. The store only reads, so sharing is safe.
+    connection = sqlite3.connect(directory / "documents.sqlite3", check_same_thread=False)
     document_info = list(connection.execute("PRAGMA table_info(documents)"))
     document_columns = {row[1] for row in document_info}
     required_document_columns = {
