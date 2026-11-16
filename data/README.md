@@ -146,7 +146,7 @@ The website can show topic names over regions of the map. The build does not mak
 
 1. From this `data/` folder, run `python map_regions.py`. It writes `artifacts/map_regions.json`: 24 large and 200 small regions of the map, each with its top words and 20 sample titles. It takes about 1 min.
 2. Name each region in `artifacts/map_region_names.json`, as `{"1-0": "Algorithms and complexity", ...}`. TODO: the names are placeholders written with Claude's help for now. The LLM API step will write them.
-3. Run `python map_regions.py` again. It writes `artifacts/map_labels.json`. Copy it to `website/data/`. TODO: commit the website code that draws the labels. Until then, the website ignores this file.
+3. Run `python map_regions.py` again. It writes `artifacts/map_labels.json`. Copy it to `website/data/`.
 
 ## Test
 

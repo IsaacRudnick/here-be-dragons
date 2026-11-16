@@ -345,6 +345,35 @@ button:disabled { cursor: default; }
 
 #map-canvas { width: 100%; height: 100%; display: block; }
 
+/* Topic labels over the map. map.js places each one at its region and hides labels that would overlap.
+   Clicks and hovers pass through the labels to the dots. */
+#label-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.map-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.82);
+  border-radius: 4px;
+}
+
+.map-label.level-1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
 #legend {
   position: absolute;
   top: 12px;

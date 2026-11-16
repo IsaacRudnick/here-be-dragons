@@ -17,6 +17,15 @@ export const SHOW_QUERY_STAR = true;
 export const MAP_FILE = "data/map_points.json";
 export const EXAMPLE_FILE = "data/example_response.json";
 
+// Topic labels over regions of the map. The file is optional: without it, the map has no labels.
+// TODO: the names in this file are placeholders written with Claude's help, not by the build (data/map_regions.py finds the regions).
+// The LLM API step will write the names later.
+export const LABELS_FILE = "data/map_labels.json";
+
+// Below this zoom, the map shows the labels of its large regions. From this zoom on, it shows the small regions.
+// TODO: tune LABEL_ZOOM in the browser once the final labels exist.
+export const LABEL_ZOOM = 3;
+
 // The example searches. The start page shows each one as a button. A click runs that search.
 // TODO: replace these with real queries in the chosen arXiv categories before the demo.
 export const EXAMPLE_QUERIES = [

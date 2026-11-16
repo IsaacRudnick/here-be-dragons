@@ -7,12 +7,12 @@
 // main.js calls the exported functions: initMap, showResults, selectGap, highlightPaper, clearResults.
 import createScatterplot from 'https://cdn.jsdelivr.net/npm/regl-scatterplot@1.16.0/+esm';
 import {
-  MAP_FILE, COLOR_BY, UMAP_COLOR_LEVELS, UMAP_COLOR_RANGE, CATEGORY_COLORS, SHOW_QUERY_STAR,
+  MAP_FILE, LABELS_FILE, LABEL_ZOOM, COLOR_BY, UMAP_COLOR_LEVELS, UMAP_COLOR_RANGE, CATEGORY_COLORS, SHOW_QUERY_STAR,
   MAP_BACKGROUND, ACCENT_COLOR, INK_COLOR, INACTIVE_POINT_OPACITY,
   RING_WIDTH, SELECTED_RING_WIDTH, STAR_SIZE, ZOOM_PADDING,
 } from './config.js';
 
-const DOT_SIZE = 6; // dot width in pixels at zoom 1
+const DOT_SIZE = 2; // dot width in pixels at zoom 1. With 700,000 papers, wider dots hide the gaps between topics.
 const RING_CORNERS = 48; // a ring is a polygon with this many corners, which looks like a circle
 const STAR_POINTS = 5; // 5 outer tips and 5 inner corners make 10 corners
 const STAR_INNER_RATIO = 0.45; // inner corners sit at 45% of the tip distance
@@ -170,6 +170,13 @@ export async function initMap(canvas, legendElement, { onHover, onLeave, onClick
     if (points.length === 1) onClick(ids[points[0]]);
   });
 
+  // Move the topic labels with the map.
+  scatterplot.subscribe('view', ({ camera }) => {
+    labelZoom = camera.scaling[0];
+    scheduleLabels();
+  });
+  loadLabels().catch(() => {}); // the labels file is optional
+
   // Keep the star and the highlight ring at the right screen size:
   // draw them again when the zoom changes by more than 10%.
   scatterplot.subscribe('view', ({ camera }) => {
@@ -178,6 +185,72 @@ export async function initMap(canvas, legendElement, { onHover, onLeave, onClick
     zoom = newZoom;
     if (starCenter || highlightedPosition) redraw();
   });
+}
+
+// ---------- Topic labels ----------
+
+// Each label sits on one paper's dot (its "anchor"), so the library can tell where the label is on screen.
+// The labels file holds one { name, level, id, size } per region: level 1 regions are large, level 2 small,
+// id is the anchor paper, and size is the region's number of papers.
+let labels = []; // { name, level, index, size, element, width, height }, the bigger regions first
+let labelZoom = 1; // the camera zoom at the last view change
+let labelFrame = 0; // the waiting animation frame of a label update, or 0
+
+async function loadLabels() {
+  const reply = await fetch(LABELS_FILE);
+  if (!reply.ok) return; // no labels file: the map has no labels
+  const regions = await reply.json();
+  const layer = document.createElement('div');
+  layer.id = 'label-layer';
+  mapCanvas.parentElement.append(layer);
+  labels = regions
+    .map((region) => ({ ...region, index: idToIndex.get(region.id) }))
+    .filter((label) => label.index !== undefined)
+    .sort((a, b) => b.size - a.size);
+  for (const label of labels) {
+    label.element = document.createElement('div');
+    label.element.className = `map-label level-${label.level}`;
+    label.element.textContent = label.name;
+    layer.append(label.element);
+    // Measure each label once, while it is still visible.
+    label.width = label.element.offsetWidth;
+    label.height = label.element.offsetHeight;
+  }
+  placeLabels();
+}
+
+// Update the labels at most once per drawn frame, however many view changes arrive.
+function scheduleLabels() {
+  if (labelFrame || labels.length === 0) return;
+  labelFrame = requestAnimationFrame(() => {
+    labelFrame = 0;
+    placeLabels();
+  });
+}
+
+// Show the labels of one level at their anchors' screen positions. Skip a label that would leave the map
+// or cover a label already shown, so the label of a bigger region wins.
+function placeLabels() {
+  const level = labelZoom < LABEL_ZOOM ? 1 : 2;
+  const shown = []; // the boxes of the labels shown so far
+  for (const label of labels) {
+    let show = label.level === level;
+    if (show) {
+      const [x, y] = scatterplot.getScreenPosition(label.index);
+      const box = { left: x - label.width / 2, top: y - label.height / 2 };
+      box.right = box.left + label.width;
+      box.bottom = box.top + label.height;
+      const inside = box.left >= 0 && box.top >= 0 && box.right <= mapCanvas.clientWidth && box.bottom <= mapCanvas.clientHeight;
+      const covers = shown.some((other) => box.left < other.right && box.right > other.left
+        && box.top < other.bottom && box.bottom > other.top);
+      show = inside && !covers;
+      if (show) {
+        shown.push(box);
+        label.element.style.transform = `translate(${box.left}px, ${box.top}px)`;
+      }
+    }
+    label.element.hidden = !show;
+  }
 }
 
 // ---------- Rings, the star, and the highlight ring ----------
@@ -252,7 +325,7 @@ function pixelsPerUnit() {
 
 // The radius of a dot on screen, in pixels. The library grows dots by asinh(zoom) / asinh(1)
 // above zoom 1 (its default "asinh" point scale mode). At zoom 1 or below, the size follows the zoom.
-// Example: at zoom 20, a dot is 6 x asinh(20) / asinh(1) = 6 x 3.69 / 0.88 = 25 pixels wide.
+// Example: at zoom 20, a dot is 2 x asinh(20) / asinh(1) = 2 x 3.69 / 0.88 = 8.4 pixels wide.
 function dotRadius() {
   const growth = zoom > 1 ? Math.asinh(zoom) / Math.asinh(1) : zoom;
   return (DOT_SIZE / 2) * growth;
