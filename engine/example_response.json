@@ -1,0 +1,273 @@
+{
+  "query": "robotic manipulation of thin objects",
+  "method": "tfidf",
+  "nearest_papers": [
+    "2312.15204",
+    "2309.08860",
+    "2504.05665",
+    "2012.13240",
+    "1809.09153",
+    "2404.13532",
+    "2205.00225",
+    "1806.09769",
+    "2502.09899",
+    "2310.15928"
+  ],
+  "gaps": [
+    {
+      "title": "Between BubbleTouch: A Quasi-Static Tactile Skin Simulator and A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation",
+      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: BubbleTouch: A Quasi-Static Tactile Skin Simulator; Combining and Decoupling Rigid and Soft Grippers to Enhance Robotic Manipulation; Deformable Tip Mount for Soft Growing Eversion Robots; Adaptive Perching and Grasping by Aerial Robot with Light-weight and High Grip-force Tendon-driven Three-fingered Hand using Single Actuator; Electrostatic Brakes Enable Individual Joint Control of Underactuated, Highly Articulated Robots; A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation.",
+      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
+      "builds_on": [
+        "1809.09153",
+        "2404.13755"
+      ],
+      "papers": [
+        {
+          "id": "1809.09153",
+          "title": "BubbleTouch: A Quasi-Static Tactile Skin Simulator"
+        },
+        {
+          "id": "2404.13755",
+          "title": "Combining and Decoupling Rigid and Soft Grippers to Enhance Robotic Manipulation"
+        },
+        {
+          "id": "2401.07855",
+          "title": "Deformable Tip Mount for Soft Growing Eversion Robots"
+        },
+        {
+          "id": "2503.17711",
+          "title": "Adaptive Perching and Grasping by Aerial Robot with Light-weight and High Grip-force Tendon-driven Three-fingered Hand using Single Actuator"
+        },
+        {
+          "id": "2204.02460",
+          "title": "Electrostatic Brakes Enable Individual Joint Control of Underactuated, Highly Articulated Robots"
+        },
+        {
+          "id": "2305.01406",
+          "title": "A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation"
+        },
+        {
+          "id": "2212.06746",
+          "title": "Pacific Lamprey Inspired Climbing"
+        },
+        {
+          "id": "2306.09946",
+          "title": "Tactile-Reactive Roller Grasper"
+        },
+        {
+          "id": "2111.01391",
+          "title": "IPC-GraspSim: Reducing the Sim2Real Gap for Parallel-Jaw Grasping with the Incremental Potential Contact Model"
+        },
+        {
+          "id": "2502.12347",
+          "title": "Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain"
+        }
+      ]
+    },
+    {
+      "title": "Between Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain and Pacific Lamprey Inspired Climbing",
+      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain; Evolutionary Co-Design of Morphology and Control of Soft Tensegrity Modular Robots with Programmable Stiffness; Kitchen Artist: Precise Control of Liquid Dispensing for Gourmet Plating; A Soft-Bodied Aerial Robot for Collision Resilience and Contact-Reactive Perching; Electrostatic Brakes Enable Individual Joint Control of Underactuated, Highly Articulated Robots; Pacific Lamprey Inspired Climbing.",
+      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
+      "builds_on": [
+        "2502.12347",
+        "2101.11772"
+      ],
+      "papers": [
+        {
+          "id": "2502.12347",
+          "title": "Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain"
+        },
+        {
+          "id": "2101.11772",
+          "title": "Evolutionary Co-Design of Morphology and Control of Soft Tensegrity Modular Robots with Programmable Stiffness"
+        },
+        {
+          "id": "2311.12185",
+          "title": "Kitchen Artist: Precise Control of Liquid Dispensing for Gourmet Plating"
+        },
+        {
+          "id": "2204.13155",
+          "title": "A Soft-Bodied Aerial Robot for Collision Resilience and Contact-Reactive Perching"
+        },
+        {
+          "id": "2204.02460",
+          "title": "Electrostatic Brakes Enable Individual Joint Control of Underactuated, Highly Articulated Robots"
+        },
+        {
+          "id": "2212.06746",
+          "title": "Pacific Lamprey Inspired Climbing"
+        },
+        {
+          "id": "2301.12862",
+          "title": "Soft Cap for Eversion Robots"
+        },
+        {
+          "id": "2503.17711",
+          "title": "Adaptive Perching and Grasping by Aerial Robot with Light-weight and High Grip-force Tendon-driven Three-fingered Hand using Single Actuator"
+        },
+        {
+          "id": "2501.01323",
+          "title": "Kiri-Spoon: A Kirigami Utensil for Robot-Assisted Feeding"
+        },
+        {
+          "id": "2110.10829",
+          "title": "ReachBot: A Small Robot for Large Mobile Manipulation Tasks"
+        }
+      ]
+    },
+    {
+      "title": "Between CoinFT: A Coin-Sized, Capacitive 6-Axis Force Torque Sensor for Robotic Applications and Everyday Finger: A Robotic Finger that Meets the Needs of Everyday Interactive M...",
+      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: CoinFT: A Coin-Sized, Capacitive 6-Axis Force Torque Sensor for Robotic Applications; Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain; HASHI: Highly Adaptable Seafood Handling Instrument for Manipulation in Industrial Settings; Ferrofluidic Manipulator: Automatic Manipulation of Non-magnetic Microparticles at Air-Ferrofluid Interface; Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic Grippers; Everyday Finger: A Robotic Finger that Meets the Needs of Everyday Interactive Manipulation.",
+      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
+      "builds_on": [
+        "2503.19225",
+        "2502.12347"
+      ],
+      "papers": [
+        {
+          "id": "2503.19225",
+          "title": "CoinFT: A Coin-Sized, Capacitive 6-Axis Force Torque Sensor for Robotic Applications"
+        },
+        {
+          "id": "2502.12347",
+          "title": "Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain"
+        },
+        {
+          "id": "2311.02277",
+          "title": "HASHI: Highly Adaptable Seafood Handling Instrument for Manipulation in Industrial Settings"
+        },
+        {
+          "id": "2101.02782",
+          "title": "Ferrofluidic Manipulator: Automatic Manipulation of Non-magnetic Microparticles at Air-Ferrofluid Interface"
+        },
+        {
+          "id": "2412.07976",
+          "title": "Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic Grippers"
+        },
+        {
+          "id": "2408.04142",
+          "title": "Everyday Finger: A Robotic Finger that Meets the Needs of Everyday Interactive Manipulation"
+        },
+        {
+          "id": "1809.09153",
+          "title": "BubbleTouch: A Quasi-Static Tactile Skin Simulator"
+        },
+        {
+          "id": "2401.08647",
+          "title": "The \"Pac-Man'' Gripper: Tactile Sensing and Grasping through Thin-Shell Buckling"
+        },
+        {
+          "id": "2501.01323",
+          "title": "Kiri-Spoon: A Kirigami Utensil for Robot-Assisted Feeding"
+        },
+        {
+          "id": "2512.10349",
+          "title": "Design and Validation of an Under-actuated Robotic Finger with Synchronous Tendon Routing"
+        }
+      ]
+    },
+    {
+      "title": "Between BubbleTouch: A Quasi-Static Tactile Skin Simulator and Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic...",
+      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: BubbleTouch: A Quasi-Static Tactile Skin Simulator; A Tunably Compliant Origami Mechanism for Dynamically Dexterous Robots; GelSight Svelte Hand: A Three-finger, Two-DoF, Tactile-rich, Low-cost Robot Hand for Dexterous Manipulation; Identifying Vessel Branching from Fluid Stresses on Microscopic Robots; Effects of fiber number and density on fiber jamming: Towards follow-the-leader deployment of a continuum robot; Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic Grippers.",
+      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
+      "builds_on": [
+        "1809.09153",
+        "1910.13584"
+      ],
+      "papers": [
+        {
+          "id": "1809.09153",
+          "title": "BubbleTouch: A Quasi-Static Tactile Skin Simulator"
+        },
+        {
+          "id": "1910.13584",
+          "title": "A Tunably Compliant Origami Mechanism for Dynamically Dexterous Robots"
+        },
+        {
+          "id": "2309.10886",
+          "title": "GelSight Svelte Hand: A Three-finger, Two-DoF, Tactile-rich, Low-cost Robot Hand for Dexterous Manipulation"
+        },
+        {
+          "id": "1810.07824",
+          "title": "Identifying Vessel Branching from Fluid Stresses on Microscopic Robots"
+        },
+        {
+          "id": "2408.13529",
+          "title": "Effects of fiber number and density on fiber jamming: Towards follow-the-leader deployment of a continuum robot"
+        },
+        {
+          "id": "2412.07976",
+          "title": "Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic Grippers"
+        },
+        {
+          "id": "2502.12347",
+          "title": "Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain"
+        },
+        {
+          "id": "2503.19225",
+          "title": "CoinFT: A Coin-Sized, Capacitive 6-Axis Force Torque Sensor for Robotic Applications"
+        },
+        {
+          "id": "2205.15137",
+          "title": "A Fast Gear-Shifting Actuator for Robotic Tasks with Contacts"
+        },
+        {
+          "id": "2512.00072",
+          "title": "Reconfigurable Auxetic Devices (RADs) for Robotic Surface Manipulation"
+        }
+      ]
+    },
+    {
+      "title": "Between PokeRRT: Poking as a Skill and Failure Recovery Tactic for Planar Non-Prehensile Manipulation and BubbleTouch: A Quasi-Static Tactile Skin Simulator",
+      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: PokeRRT: Poking as a Skill and Failure Recovery Tactic for Planar Non-Prehensile Manipulation; Planning for Dexterous Ungrasping: Secure Ungrasping through Dexterous Manipulation; BiFlex: A Passive Bimodal Stiffness Flexible Wrist for Manipulation in Unstructured Environments; A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation; SimShear: Sim-to-Real Shear-based Tactile Servoing; BubbleTouch: A Quasi-Static Tactile Skin Simulator.",
+      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
+      "builds_on": [
+        "2201.13428",
+        "2108.13580"
+      ],
+      "papers": [
+        {
+          "id": "2201.13428",
+          "title": "PokeRRT: Poking as a Skill and Failure Recovery Tactic for Planar Non-Prehensile Manipulation"
+        },
+        {
+          "id": "2108.13580",
+          "title": "Planning for Dexterous Ungrasping: Secure Ungrasping through Dexterous Manipulation"
+        },
+        {
+          "id": "2504.08706",
+          "title": "BiFlex: A Passive Bimodal Stiffness Flexible Wrist for Manipulation in Unstructured Environments"
+        },
+        {
+          "id": "2305.01406",
+          "title": "A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation"
+        },
+        {
+          "id": "2508.20561",
+          "title": "SimShear: Sim-to-Real Shear-based Tactile Servoing"
+        },
+        {
+          "id": "1809.09153",
+          "title": "BubbleTouch: A Quasi-Static Tactile Skin Simulator"
+        },
+        {
+          "id": "2309.01447",
+          "title": "Experimental method for perching flapping-wing aerial robots"
+        },
+        {
+          "id": "2102.10421",
+          "title": "Robotic Contact Juggling"
+        },
+        {
+          "id": "2205.05960",
+          "title": "Robot Cooking with Stir-fry: Bimanual Non-prehensile Manipulation of Semi-fluid Objects"
+        },
+        {
+          "id": "2401.07855",
+          "title": "Deformable Tip Mount for Soft Growing Eversion Robots"
+        }
+      ]
+    }
+  ]
+}

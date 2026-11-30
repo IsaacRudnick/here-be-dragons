@@ -1,0 +1,5 @@
+faiss-cpu==1.16.0
+fastapi==0.165.0
+uvicorn==0.54.0
+numpy==2.5.5
+python-dotenv==1.2.4

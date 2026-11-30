@@ -1,0 +1,16 @@
+.git
+.env
+**/.env
+.venv
+venv
+**/__pycache__
+**/*.pyc
+data/artifacts
+data/data
+website/data
+engine/indexes
+engine/writeups.sqlite3
+**/*.npy
+**/*.sqlite3
+**/*.joblib
+**/*.npz
