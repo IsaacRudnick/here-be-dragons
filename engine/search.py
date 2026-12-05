@@ -6,6 +6,8 @@ import json
 import logging
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 
 import faiss
 import numpy as np
@@ -15,16 +17,17 @@ from .config import (
     DATA_DIR,
     ENGINE_DIR,
     EXAMPLE_RESPONSE_PATH,
+    GAP_CACHE_SIZE,
     GAP_COUNT,
-    GAP_POOL,
-    IN_GAP_FACTOR,
     INDEX_BATCH,
-    MAX_PAPER_JACCARD,
+    MAP_POINTS_PATH,
     METHODS,
+    NEAR_STAR_SHARE,
     NEIGHBOR_COUNT,
-    PAPERS_PER_GAP,
     QUERY_PAPER_COUNT,
     REPO_ROOT,
+    STOPPED_REASON,
+    TOPIC_PAPER_COUNT,
     WRITEUPS_PATH,
 )
 from .corpus import (
@@ -34,20 +37,21 @@ from .corpus import (
     load_tenth_distances,
     load_vectors,
 )
-from .gaps import pairwise_l2, pick_diverse, pick_gaps, score_midpoints, select_pairs
+from .gaps import densest, find_gaps
 from .llm import (
     WriteupStore,
-    abstract_is_in_gap,
     cache_key,
-    deepseek_api_key,
     generate_writeup,
+    has_api_key,
     placeholder_writeup,
+    writer_for,
 )
 
 logger = logging.getLogger("engine")
 
 _ENCODE_QUERY = None
-_PLACEHOLDER_WARNING_SENT = False
+# The encoder is shared by all threads, so only one thread encodes at a time.
+_ENCODE_LOCK = threading.Lock()
 
 
 def load_env() -> None:
@@ -58,14 +62,15 @@ def load_env() -> None:
 def encode_query(text: str, method: str) -> np.ndarray:
     """Call the data part's encoder so a query uses the same vector space as the papers."""
     global _ENCODE_QUERY
-    if _ENCODE_QUERY is None:
-        data_dir = str(DATA_DIR)
-        if data_dir not in sys.path:
-            sys.path.insert(0, data_dir)
-        from src.query import encode_query as data_encode_query
+    with _ENCODE_LOCK:
+        if _ENCODE_QUERY is None:
+            data_dir = str(DATA_DIR)
+            if data_dir not in sys.path:
+                sys.path.insert(0, data_dir)
+            from src.query import encode_query as data_encode_query
 
-        _ENCODE_QUERY = data_encode_query
-    vector = np.asarray(_ENCODE_QUERY(text, method), dtype=np.float32).reshape(-1)
+            _ENCODE_QUERY = data_encode_query
+        vector = np.asarray(_ENCODE_QUERY(text, method), dtype=np.float32).reshape(-1)
     if vector.shape != (64,):
         raise ValueError(f"encode_query returned shape {vector.shape}, expected (64,)")
     return vector
@@ -96,193 +101,190 @@ class SearchEngine:
     def __init__(self):
         load_env()
         self._documents = connect_documents()
+        # Requests run in several threads. The lock lets one thread use the paper database at a time.
+        self._documents_lock = threading.Lock()
         self.ids = load_paper_ids(self._documents)
         self._methods = {method: MethodIndex(method, len(self.ids)) for method in METHODS}
         self._writeups = WriteupStore(WRITEUPS_PATH)
-        self._lock = threading.Lock()
+        points = json.loads(MAP_POINTS_PATH.read_text(encoding="utf-8"))
+        self._map = np.column_stack([points["x"], points["y"]]).astype(np.float64)
+        if len(self._map) != len(self.ids):
+            raise ValueError("map_points.json and the paper table have different lengths")
+        self._map_width = float(self._map[:, 0].max() - self._map[:, 0].min())
+        # Load both encoders now, so the first search does not wait for them.
+        for method in METHODS:
+            encode_query("warm up", method)
+
+    def encode(self, text: str, method: str) -> np.ndarray:
+        return encode_query(text, method)
+
+    def nearest(self, vector: np.ndarray, method: str, count: int) -> tuple[np.ndarray, np.ndarray]:
+        """Return the rows and the distances of the ``count`` papers nearest a vector, nearest first."""
+        query = np.ascontiguousarray(vector, dtype=np.float32).reshape(1, -1)
+        squared, rows = self._methods[method].index.search(query, min(count, len(self.ids)))
+        keep = rows[0] >= 0
+        return rows[0][keep], np.sqrt(np.maximum(squared[0][keep], 0.0))
+
+    def _rows(self, sql: str, values) -> list:
+        """Run one query on the paper database and return its rows."""
+        with self._documents_lock:
+            return self._documents.execute(sql, values).fetchall()
 
     def paper(self, arxiv_id: str) -> dict | None:
-        row = self._documents.execute(
+        rows = self._rows(
             "SELECT arxiv_id, title, abstract FROM documents WHERE arxiv_id = ?",
             (arxiv_id,),
-        ).fetchone()
-        if row is None:
+        )
+        if not rows:
             return None
-        paper_id, title, abstract = row
+        paper_id, title, abstract = rows[0]
         return {"id": paper_id, "title": clean_text(title), "abstract": abstract}
 
-    def titles_for(self, paper_ids: list[str]) -> dict[str, str]:
-        if not paper_ids:
-            return {}
-        marks = ",".join("?" for _ in paper_ids)
-        rows = self._documents.execute(
-            f"SELECT arxiv_id, title FROM documents WHERE arxiv_id IN ({marks})",
-            paper_ids,
-        ).fetchall()
-        return {paper_id: clean_text(title) for paper_id, title in rows}
+    def papers(self, rows) -> list[dict]:
+        """Return the id, title, abstract, and first-submission year of each row, in the order of ``rows``."""
+        ids = [self.ids[int(row)] for row in rows]
+        marks = ",".join("?" for _ in ids)
+        found = {
+            paper_id: (title, abstract, year)
+            for paper_id, title, abstract, year in self._rows(
+                f"SELECT arxiv_id, title, abstract, substr(first_submitted, 1, 4) FROM documents "
+                f"WHERE arxiv_id IN ({marks})",
+                ids,
+            )
+        }
+        return [
+            {
+                "id": paper_id,
+                "title": clean_text(found[paper_id][0]),
+                "abstract": clean_text(found[paper_id][1]),
+                "year": int(found[paper_id][2]),
+            }
+            for paper_id in ids
+        ]
 
-    def search(self, query: str, method: str) -> dict:
+    def topic(self, query: str, method: str) -> dict:
+        """The nearest papers of a query and its place on the map. No gaps, and no LLM call."""
+        return self._topic(query, method)[0]
+
+    def _topic(self, query: str, method: str) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
+        """Return the topic response, the related rows, the query vector, and the star."""
         query = query.strip()
         if not query:
             raise ValueError("The query is empty")
         if method not in METHODS:
             raise ValueError(f"method must be one of {METHODS}, not {method!r}")
 
-        with self._lock:
-            return self._search_locked(query, method)
-
-    def _search_locked(self, query: str, method: str) -> dict:
-        space = self._methods[method]
         query_vector = encode_query(query, method)
-        neighbor_count = min(NEIGHBOR_COUNT, len(self.ids))
-        query_matrix = np.ascontiguousarray(query_vector, dtype=np.float32).reshape(1, -1)
-        _, neighbor_rows = space.index.search(query_matrix, neighbor_count)
-        neighbor_rows = neighbor_rows[0]
-        neighbor_rows = neighbor_rows[neighbor_rows >= 0]
-        neighbor_vectors = np.array(space.vectors[neighbor_rows], dtype=np.float32)
-        distances = np.linalg.norm(neighbor_vectors - query_vector, axis=1)
-        order = np.argsort(distances, kind="mergesort")
-        neighbor_rows = neighbor_rows[order]
-        neighbor_vectors = neighbor_vectors[order]
-        query_radius = float(distances[order][-1])
-        nearest_ids = [self.ids[int(row)] for row in neighbor_rows[:QUERY_PAPER_COUNT]]
-
-        pair_distances = pairwise_l2(neighbor_vectors)
-        pairs = select_pairs(pair_distances, space.tenth[neighbor_rows])
-        if len(pairs) == 0 and len(neighbor_vectors) >= 2:
-            fallback_count = min(GAP_COUNT, len(neighbor_vectors) - 1)
-            pairs = np.array([[0, other] for other in range(1, fallback_count + 1)], dtype=np.int64)
-        scores, midpoints, local_scales = score_midpoints(
-            neighbor_vectors, space.tenth[neighbor_rows], query_vector, query_radius, pairs
-        )
-        pool = pick_gaps(scores, midpoints, local_scales, min(GAP_POOL, len(scores)))
-        candidates = []
-        for pair_index in pool:
-            midpoint = midpoints[pair_index].astype(np.float32)
-            rows = self._rows_around(space, midpoint)
-            paper_ids = [self.ids[row] for row in rows]
-            candidates.append((float(scores[pair_index]), midpoint, rows, set(paper_ids)))
-        diverse = pick_diverse(
-            [item[3] for item in candidates],
-            [item[0] for item in candidates],
-            GAP_COUNT,
-            MAX_PAPER_JACCARD,
-        )
-
-        gaps = []
-        for index in diverse:
-            _score, midpoint, rows, _ids = candidates[index]
-            gaps.append(self._gap(query, method, space, midpoint, rows))
-
-        return {
+        rows, _ = self.nearest(query_vector, method, NEIGHBOR_COUNT)
+        # The star is the one of the nearest papers that has the most related papers near it on the map.
+        star = densest(self._map[rows], QUERY_PAPER_COUNT, NEAR_STAR_SHARE * self._map_width)
+        related = [self.ids[int(row)] for row in rows]
+        response = {
             "query": query,
             "method": method,
-            "nearest_papers": nearest_ids,
-            "gaps": gaps,
+            "nearest_papers": related[:QUERY_PAPER_COUNT],
+            "nearest_info": [
+                {key: paper[key] for key in ("id", "title", "year")}
+                for paper in self.papers(rows[:TOPIC_PAPER_COUNT])
+            ],
+            "related_papers": related,
+            "star": [round(float(value), 3) for value in star],
         }
+        return response, rows, query_vector, star
 
-    def _rows_around(self, space: MethodIndex, midpoint: np.ndarray) -> list[int]:
-        paper_count = min(PAPERS_PER_GAP, len(self.ids))
-        midpoint_matrix = np.ascontiguousarray(midpoint, dtype=np.float32).reshape(1, -1)
-        _, rows = space.index.search(midpoint_matrix, paper_count)
-        return [int(row) for row in rows[0] if row >= 0]
+    @lru_cache(maxsize=GAP_CACHE_SIZE)
+    def _find(self, query: str, method: str) -> tuple[dict, list[dict]]:
+        """Encode the query and find its gaps. Returns the topic response with its stats, and the gaps.
 
-    def _gap(
-        self,
-        query: str,
-        method: str,
-        space: MethodIndex,
-        midpoint: np.ndarray,
-        rows: list[int],
-    ) -> dict:
-        paper_ids = [self.ids[row] for row in rows]
-        titles = self.titles_for(paper_ids)
-        abstracts = self._abstracts_for(paper_ids)
-        papers = [
-            {"id": paper_id, "title": titles.get(paper_id, paper_id), "abstract": abstracts.get(paper_id, "")}
-            for paper_id in paper_ids
-        ]
-        writeup = self._writeup_for(query, method, papers, midpoint, space.vectors[rows])
-        return {
-            "title": writeup["title"],
-            "abstract": writeup["abstract"],
-            "reason": writeup["reason"],
-            "builds_on": writeup["builds_on"],
-            "papers": [{"id": paper["id"], "title": paper["title"]} for paper in papers],
-        }
+        Each gap has its pin (a map position), its spot (a vector), its rows, and its papers (with abstracts).
+        The result is cached, so /gaps and the /writeup calls of one search share one computation.
+        Gap finding has no random step, so the cache does not change any answer. Callers must not change the result.
+        """
+        response, rows, query_vector, star = self._topic(query, method)
+        space = self._methods[method]
+        found, spots = find_gaps(
+            np.array(space.vectors[rows], dtype=np.float32),
+            space.tenth[rows],
+            self._map[rows],
+            query_vector,
+            star,
+            self._map_width,
+        )
+        gaps = []
+        for gap in found:
+            gap_rows = rows[gap["members"]]
+            gaps.append(
+                {
+                    "pin": [round(float(value), 3) for value in gap["pin"]],
+                    "spot": gap["spot"],
+                    "rows": gap_rows,
+                    "papers": self.papers(gap_rows),
+                }
+            )
+        response["stats"] = {"read": len(rows), "spots": spots, "corpus": len(self.ids)}
+        return response, gaps
 
-    def _abstracts_for(self, paper_ids: list[str]) -> dict[str, str]:
-        if not paper_ids:
-            return {}
-        marks = ",".join("?" for _ in paper_ids)
-        rows = self._documents.execute(
-            f"SELECT arxiv_id, abstract FROM documents WHERE arxiv_id IN ({marks})",
-            paper_ids,
-        ).fetchall()
-        return {paper_id: abstract or "" for paper_id, abstract in rows}
+    def search_gaps(self, query: str, method: str) -> dict:
+        """The topic response plus the gaps. A gap with a saved write-up has its text. Any other gap has none."""
+        response, gaps = self._find(query, method)
+        entries = []
+        for gap in gaps:
+            papers = gap["papers"]
+            entry = {"pin": gap["pin"], "papers": [{"id": paper["id"], "title": paper["title"]} for paper in papers]}
+            saved = self._writeups.get(cache_key(method, [paper["id"] for paper in papers]))
+            entries.append({**entry, **(saved or {})})
+        return {**response, "gaps": entries}
 
-    def _writeup_for(
-        self,
-        query: str,
-        method: str,
-        papers: list[dict],
-        midpoint: np.ndarray,
-        neighbor_vectors: np.ndarray,
-    ) -> dict:
-        if len(papers) < 2:
-            raise ValueError("A gap needs at least two surrounding papers")
+    def search(self, query: str, method: str) -> dict:
+        """The same response as search_gaps, with every write-up filled in.
+
+        The missing write-ups are written at the same time, one thread for each gap.
+        """
+        response = self.search_gaps(query, method)
+        missing = [number for number, gap in enumerate(response["gaps"]) if "title" not in gap]
+        with ThreadPoolExecutor(max_workers=GAP_COUNT) as pool:
+            writeups = list(pool.map(lambda number: self.writeup(query, method, number), missing))
+        for number, writeup in zip(missing, writeups):
+            response["gaps"][number].update(writeup)
+        return response
+
+    def writeup(self, query: str, method: str, number: int) -> dict | None:
+        """Write the gap at position ``number`` of the gaps list now, or return its saved write-up.
+
+        Returns None when there is no gap at that position.
+        """
+        response, gaps = self._find(query, method)
+        if not 0 <= number < len(gaps):
+            return None
+        return self._write(response["query"], method, gaps[number])
+
+    def _write(self, query: str, method: str, gap: dict) -> dict:
+        """Return the write-up of one gap. Only a write-up from the LLM is saved."""
+        papers = gap["papers"]
         key = cache_key(method, [paper["id"] for paper in papers])
         saved = self._writeups.get(key)
         if saved is not None:
             return saved
-
-        if not deepseek_api_key():
-            global _PLACEHOLDER_WARNING_SENT
-            if not _PLACEHOLDER_WARNING_SENT:
-                logger.warning("DEEPSEEK_API_KEY is not set. Using placeholder write-ups.")
-                _PLACEHOLDER_WARNING_SENT = True
+        if not has_api_key():
+            logger.warning("ANTHROPIC_API_KEY is not set. Using a placeholder write-up.")
             return placeholder_writeup(query, papers)
-
-        writeup = self._checked_writeup(query, method, papers, midpoint, neighbor_vectors, correction=None)
-        if writeup is None:
+        writer = writer_for(self._writeups.spent())
+        if writer is None:
+            return {**placeholder_writeup(query, papers), "reason": STOPPED_REASON}
+        usage = {"usd": 0.0}
+        try:
+            writeup = generate_writeup(self, query, method, gap, papers, writer, usage)
+        except Exception:
+            logger.exception("The write-up failed. Using a placeholder.")
             return placeholder_writeup(query, papers)
+        finally:
+            self._writeups.add_spend(usage["usd"])
         self._writeups.put(key, writeup)
+        logger.info(
+            "Write-up cost $%.4f with the %s writer. Spent $%.2f this month.",
+            usage["usd"], writer, self._writeups.spent(),
+        )
         return writeup
-
-    def _checked_writeup(
-        self,
-        query: str,
-        method: str,
-        papers: list[dict],
-        midpoint: np.ndarray,
-        neighbor_vectors: np.ndarray,
-        correction: str | None,
-    ) -> dict | None:
-        """Ask for a write-up and keep it only when its abstract vector lands in the gap."""
-        attempts: list[tuple[float, dict]] = []
-        feedback = correction
-        for _ in range(2):
-            try:
-                writeup = generate_writeup(query, papers, correction=feedback)
-            except Exception:
-                logger.exception("The write-up call failed")
-                return None
-            try:
-                abstract_vector = encode_query(writeup["abstract"], method)
-            except Exception:
-                logger.exception("Could not encode the abstract. Keeping the write-up without the gap check.")
-                return writeup
-            distance = float(np.linalg.norm(abstract_vector - midpoint))
-            attempts.append((distance, writeup))
-            if abstract_is_in_gap(abstract_vector, midpoint, neighbor_vectors, IN_GAP_FACTOR):
-                return writeup
-            feedback = (
-                "The last abstract landed outside the gap. Write about the empty space "
-                "between these papers, not about a topic that already has a paper."
-            )
-        logger.warning("The abstract did not land in the gap. Keeping the closer draft.")
-        attempts.sort(key=lambda item: item[0])
-        return attempts[0][1]
 
 
 def run_search(query: str, method: str) -> dict:
@@ -303,7 +305,10 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     result = run_search(args.query, args.method)
-    text = json.dumps(result, indent=2)
+    # The related papers go on one line, so the example file stays short.
+    text = json.dumps({**result, "related_papers": "@"}, indent=2).replace(
+        '"@"', json.dumps(result["related_papers"])
+    )
     print(text)
     if args.save_example:
         EXAMPLE_RESPONSE_PATH.write_text(text + "\n", encoding="utf-8")

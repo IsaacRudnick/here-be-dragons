@@ -1,33 +1,58 @@
-// The map: draws every paper as a dot, and draws the gap rings and the query star.
+// The map: draws every paper as a dot, lights up the papers of a search, and draws the selected gap and the query star.
 //
 // The library (regl-scatterplot) draws the dots with WebGL. It needs every position between -1 and 1,
 // so normalizePositions() turns the raw t-SNE positions into these "map units".
-// Rings, the star, and the highlight ring are "annotations": lines that the library draws over the dots,
-// in the same map units. Every change to them goes through redraw().
-// main.js calls the exported functions: initMap, showResults, selectGap, highlightPaper, clearResults.
+// A "lit" dot is a selected dot of the library: it keeps its own color and is a little larger, and the library fades every other dot.
+// A search lights its related papers. A selected gap lights only its own papers.
+// An SVG layer lies over the canvas. It draws the selected gap (branch lines that run to its pin, and a pin marker with the gap's number),
+// the query star, the papers of the gap with a white outline, and the ring around a pointed-at paper.
+// placeShapes() moves the SVG shapes at every camera change.
+// main.js calls the exported functions: initMap, showTopic, showGaps, selectGap, hideGaps, highlightPaper, clearResults.
 import createScatterplot from 'https://cdn.jsdelivr.net/npm/regl-scatterplot@1.16.0/+esm';
 import {
   MAP_FILE, LABELS_FILE, LABEL_ZOOM, COLOR_BY, UMAP_COLOR_LEVELS, UMAP_COLOR_RANGE, CATEGORY_COLORS, SHOW_QUERY_STAR,
-  MAP_BACKGROUND, ACCENT_COLOR, INK_COLOR, INACTIVE_POINT_OPACITY,
-  RING_WIDTH, SELECTED_RING_WIDTH, STAR_SIZE, ZOOM_PADDING,
+  MAP_BACKGROUND, ACCENT_COLOR, INK_COLOR, INACTIVE_POINT_OPACITY, GAP_INACTIVE_OPACITY, LIT_DOT_EXTRA,
+  RING_PADDING, RING_MIN_RADIUS, RING_MAX_RADIUS, LINE_PAPER_COUNT, LINE_REACH, BRANCH_STRAIGHTNESS,
+  TOPIC_VIEW_WIDTH, GAP_VIEW_FILL, GAP_VIEW_MIN_WIDTH, CAMERA_MOVE_MS, STAR_SIZE,
 } from './config.js';
 
+// The lines of the selected gap. The 10 papers of the gap each get a red line to the pin.
+// The papers of the map near the pin ("the many": any paper, thinned to at most LINE_PAPER_COUNT) each get one thin line to a "parent" paper
+// that lies closer to the pin, so the thin lines branch like cracks in glass.
+// A thin line is drawn in one of 4 classes, by how many papers flow through it (the paper itself plus every paper whose chain of parents passes through it).
+// Each class is one path. A line near the pin carries more papers, so it is thicker and darker.
+// Chosen by eye on saved gap views (thin objects gap 1 to 3, diffusion gap 2, consensus gap 1, databases gap 1 and 3).
+const GAP_LINE = { width: 1.75, opacity: 0.9 }; // the 10 papers of the gap, in the accent color
+const BRANCH_CLASSES = [ // in the ink color
+  { minPapers: 1, width: 0.5, opacity: 0.16 },
+  { minPapers: 2, width: 0.75, opacity: 0.24 },
+  { minPapers: 4, width: 1, opacity: 0.3 },
+  { minPapers: 10, width: 1.25, opacity: 0.38 },
+];
+
 const DOT_SIZE = 2; // dot width in pixels at zoom 1. With 700,000 papers, wider dots hide the gaps between topics.
-const RING_CORNERS = 48; // a ring is a polygon with this many corners, which looks like a circle
 const STAR_POINTS = 5; // 5 outer tips and 5 inner corners make 10 corners
 const STAR_INNER_RATIO = 0.45; // inner corners sit at 45% of the tip distance
+const PIN_RADIUS = 10; // pixels: the pin marker, a dashed circle for the missing paper with the gap's number inside
+const SVG = 'http://www.w3.org/2000/svg';
 
 let scatterplot = null; // the library's map object
 let mapCanvas = null;
+let shapes = null; // the SVG layer over the map canvas
 let ids = []; // the paper ID of each dot, in the order of the map file
 let idToIndex = new Map(); // paper ID -> dot index, to find papers on the map
 let positions = []; // [x, y] of each paper in map units
-let rings = []; // one { centerX, centerY, radius, indices } per gap; indices are the dots of the gap's papers
-let selectedGap = -1; // the number of the selected ring, or -1
-let starCenter = null; // the query star's [x, y], or null
-let highlightedPosition = null; // [x, y] of the paper that a gap card row points at, or null
-let zoom = 1; // the camera zoom when the star and the highlight ring were last drawn
-let getCoveredWidth = () => 0; // pixels on the right of the map that a panel covers (main.js gives this)
+let origin = { xCenter: 0, yCenter: 0, scale: 1 }; // how normalizePositions() moved the raw positions. toMapUnits() applies it to the engine's positions.
+let palette = []; // the dot colors, one per palette position
+let colorValues = []; // the palette position of each dot, in the order of the map file
+let related = []; // the dot indices of the related papers of the search on screen
+let gaps = []; // one { center, radius, indices } per gap: its pin and radius in map units, and the dots of its papers
+let selectedGap = -1; // the number of the selected gap, or -1
+let mark = null; // the SVG shapes of the selected gap (see makeMark), or null
+let star = null; // the query star: { center, screen, shape }, or null
+let outlines = []; // the SVG circles of the selected gap's papers: { index, circle }
+let highlight = null; // the ring around the paper that a card row points at: { index, circle }, or null
+let getCoveredWidth = () => 0; // pixels on the right of the map that the panel covers (main.js gives this)
 
 // ---------- Loading and coloring the dots ----------
 
@@ -49,7 +74,7 @@ function minMax(list) {
 }
 
 // Turn raw positions into map units: center each axis, then multiply both axes by one scale,
-// 2 / (the larger range), so the map keeps its shape.
+// 2 / (the larger range), so the map keeps its shape. The numbers go to `origin`, because the engine's positions use the raw units too.
 // Example: x from -4 to 16 and y from 2 to 12 give the scale 2 / 20 = 0.1, and (-4, 2) becomes (-1, -0.5).
 function normalizePositions(xs, ys) {
   const [xMin, xMax] = minMax(xs);
@@ -58,7 +83,13 @@ function normalizePositions(xs, ys) {
   const scale = 2 / (largerRange || 1); // || 1: if all papers sit at one point, the range is 0, so do not divide by 0
   const xCenter = (xMin + xMax) / 2;
   const yCenter = (yMin + yMax) / 2;
+  origin = { xCenter, yCenter, scale };
   return xs.map((x, i) => [(x - xCenter) * scale, (ys[i] - yCenter) * scale]);
+}
+
+// A position in the engine's units (the units of map_points.json) -> map units.
+function toMapUnits([x, y]) {
+  return [(x - origin.xCenter) * origin.scale, (y - origin.yCenter) * origin.scale];
 }
 
 // The library colors each dot from a list of colors (the palette).
@@ -130,10 +161,9 @@ function fillLegend(legendElement, legend) {
   }
   legendElement.hidden = legend.length === 0;
 }
-
 // Load the map file and draw every paper as a dot. The handlers come from main.js:
 // onHover(id) and onLeave() run the tooltip, onClick(id) opens the paper card,
-// and coveredWidth() tells how many pixels of the map the gap panel covers.
+// and coveredWidth() tells how many pixels of the map the panel covers.
 export async function initMap(canvas, legendElement, { onHover, onLeave, onClick, coveredWidth }) {
   mapCanvas = canvas;
   getCoveredWidth = coveredWidth;
@@ -142,6 +172,8 @@ export async function initMap(canvas, legendElement, { onHover, onLeave, onClick
   idToIndex = new Map(ids.map((id, i) => [id, i]));
   positions = normalizePositions(data.x, data.y);
   const colors = COLOR_BY === 'category' ? categoryColors(data.category) : umapColors(data.color);
+  palette = colors.palette;
+  colorValues = colors.valueA;
   fillLegend(legendElement, colors.legend);
 
   // The width and height default to 'auto', so the plot fills the canvas and follows resizes.
@@ -149,42 +181,47 @@ export async function initMap(canvas, legendElement, { onHover, onLeave, onClick
     canvas,
     pointSize: DOT_SIZE,
     colorBy: 'valueA',
-    pointColor: colors.palette,
+    pointColor: palette,
     backgroundColor: MAP_BACKGROUND,
-    // The library uses each dot's own color for selection and hover unless it gets
-    // one selection color and one hover color for every color in the palette.
-    pointColorActive: colors.palette.map(() => ACCENT_COLOR),
-    pointColorHover: colors.palette.map(() => INK_COLOR),
     opacityInactiveScale: INACTIVE_POINT_OPACITY,
+    // A selected (lit) dot keeps its own color and grows by LIT_DOT_EXTRA pixels. Hover turns a dot to the ink color.
+    pointColorActive: palette,
+    pointSizeSelected: LIT_DOT_EXTRA,
+    pointOutlineWidth: 0,
+    pointColorHover: palette.map(() => INK_COLOR),
+    // By default, dragging with Alt held rotates the whole map and dragging with Shift draws a lasso.
+    // After Alt+Tab the browser can think Alt is still held, so a plain drag starts rotating.
+    // An empty key map turns both off: a drag always pans.
+    actionKeyMap: {},
   });
   await scatterplot.draw({
     x: positions.map((p) => p[0]),
     y: positions.map((p) => p[1]),
-    valueA: colors.valueA,
+    valueA: colorValues,
   });
 
-  // Library events: the pointer enters a dot, leaves it, or clicks it (a click selects one dot).
+  // Library events: the pointer enters a dot, leaves it, or clicks it (a click selects one dot, or clears the selection on empty space).
+  // Either click replaces the lit dots, so showLook() sets them back.
   scatterplot.subscribe('pointover', (index) => onHover(ids[index]));
   scatterplot.subscribe('pointout', () => onLeave());
   scatterplot.subscribe('select', ({ points }) => {
     if (points.length === 1) onClick(ids[points[0]]);
+    setTimeout(showLook, 0);
   });
+  scatterplot.subscribe('deselect', () => setTimeout(showLook, 0));
 
-  // Move the topic labels with the map.
+  // The SVG layer. It ignores the pointer (see style.css).
+  shapes = document.createElementNS(SVG, 'svg');
+  shapes.id = 'shapes';
+  canvas.parentElement.append(shapes);
+  // Move the topic labels and the shapes with the map.
   scatterplot.subscribe('view', ({ camera }) => {
     labelZoom = camera.scaling[0];
+    placeShapes();
     scheduleLabels();
   });
+  new ResizeObserver(placeShapes).observe(canvas);
   loadLabels().catch(() => {}); // the labels file is optional
-
-  // Keep the star and the highlight ring at the right screen size:
-  // draw them again when the zoom changes by more than 10%.
-  scatterplot.subscribe('view', ({ camera }) => {
-    const newZoom = camera.scaling[0];
-    if (Math.abs(newZoom / zoom - 1) < 0.1) return;
-    zoom = newZoom;
-    if (starCenter || highlightedPosition) redraw();
-  });
 }
 
 // ---------- Topic labels ----------
@@ -193,7 +230,7 @@ export async function initMap(canvas, legendElement, { onHover, onLeave, onClick
 // The labels file holds one { name, level, id, size } per region: level 1 regions are large, level 2 small,
 // id is the anchor paper, and size is the region's number of papers.
 let labels = []; // { name, level, index, size, element, width, height }, the bigger regions first
-let labelZoom = 1; // the camera zoom at the last view change
+let labelZoom = 1; // the camera zoom now
 let labelFrame = 0; // the waiting animation frame of a label update, or 0
 
 async function loadLabels() {
@@ -228,11 +265,23 @@ function scheduleLabels() {
   });
 }
 
-// Show the labels of one level at their anchors' screen positions. Skip a label that would leave the map
-// or cover a label already shown, so the label of a bigger region wins.
+// The distance in pixels from the center of a circle { x, y } to the nearest point of a box.
+function distanceToBox({ x, y }, box) {
+  return Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+}
+
+// Show the labels of one level at their anchors' screen positions. Skip a label that would leave the map,
+// cover a label already shown (so the label of a bigger region wins), or touch the gap's pin marker, its papers, or the star.
 function placeLabels() {
   const level = labelZoom < LABEL_ZOOM ? 1 : 2;
   const shown = []; // the boxes of the labels shown so far
+  // The progress line lies over the top of the map. Its box goes in first, so no label shows under it.
+  const progress = document.getElementById('progress');
+  if (progress && !progress.hidden) {
+    const line = progress.getBoundingClientRect();
+    const canvas = mapCanvas.getBoundingClientRect();
+    shown.push({ left: line.left - canvas.left, top: line.top - canvas.top, right: line.right - canvas.left, bottom: line.bottom - canvas.top });
+  }
   for (const label of labels) {
     let show = label.level === level;
     if (show) {
@@ -240,10 +289,11 @@ function placeLabels() {
       const box = { left: x - label.width / 2, top: y - label.height / 2 };
       box.right = box.left + label.width;
       box.bottom = box.top + label.height;
-      const inside = box.left >= 0 && box.top >= 0 && box.right <= mapCanvas.clientWidth && box.bottom <= mapCanvas.clientHeight;
+      const inside = box.left >= 0 && box.top >= 0 && box.right <= mapCanvas.clientWidth - getCoveredWidth() && box.bottom <= mapCanvas.clientHeight; // not under the panel
       const covers = shown.some((other) => box.left < other.right && box.right > other.left
         && box.top < other.bottom && box.bottom > other.top);
-      show = inside && !covers;
+      const touchesShape = [mark && mark.screen, star && star.screen].some((circle) => circle && distanceToBox(circle, box) < circle.r + 14);
+      show = inside && !covers && !touchesShape;
       if (show) {
         shown.push(box);
         label.element.style.transform = `translate(${box.left}px, ${box.top}px)`;
@@ -253,166 +303,307 @@ function placeLabels() {
   }
 }
 
-// ---------- Rings, the star, and the highlight ring ----------
+
+// ---------- Camera ----------
+
+// The numbers that turn a map position into a screen position: screen x = ax x + bx, and screen y = ay y + by.
+// The camera's view matrix turns a map position into the library's screen coordinates, which go from -1 to 1.
+// Its entries 0 and 5 scale x and y, and its entries 12 and 13 move them. The map's 2 units fill the
+// shorter side of the canvas, so one screen unit is half of that side in pixels.
+// Example: a 1000 x 800 canvas at zoom 1 with the camera at the map's center. Half the shorter side is 400 px,
+// so the map position (0.5, 0.25) lands at x = 500 + 400 x 0.5 = 700 and y = 400 - 400 x 0.25 = 300.
+function screenTransform() {
+  const view = scatterplot.get('cameraView');
+  const width = mapCanvas.clientWidth;
+  const height = mapCanvas.clientHeight;
+  const half = Math.min(width, height) / 2;
+  return { ax: half * view[0], bx: width / 2 + half * view[12], ay: -half * view[5], by: height / 2 - half * view[13], half };
+}
+
+// The width of a dot on screen, in pixels. The library grows dots by asinh(zoom) / asinh(1)
+// above zoom 1 (its default "asinh" point scale mode). At zoom 1 or below, the width follows the zoom.
+// Example: at zoom 20, a dot is 2 x asinh(20) / asinh(1) = 2 x 3.69 / 0.88 = 8.4 pixels wide.
+function dotSize() {
+  return DOT_SIZE * (labelZoom > 1 ? Math.asinh(labelZoom) / Math.asinh(1) : labelZoom);
+}
+
+// Move the camera so that a box of the map fits in the part that the panel does not cover.
+// The box is centered on (centerX, centerY) and is width x height map units.
+// The library fits an area of the canvas's own shape and centers it. So the area is the free part's scale applied to the whole canvas,
+// moved so that the box lands at the center of the free part, which is left of the canvas center by half the covered width.
+function flyTo(centerX, centerY, width, height) {
+  const canvasWidth = mapCanvas.clientWidth;
+  const canvasHeight = mapCanvas.clientHeight;
+  const covered = Math.min(getCoveredWidth(), canvasWidth - 100);
+  const pixelsPerUnit = Math.min((canvasWidth - covered) / width, canvasHeight / height);
+  const areaWidth = canvasWidth / pixelsPerUnit;
+  const areaHeight = canvasHeight / pixelsPerUnit;
+  const moves = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scatterplot.zoomToArea(
+    { x: centerX + covered / 2 / pixelsPerUnit - areaWidth / 2, y: centerY - areaHeight / 2, width: areaWidth, height: areaHeight },
+    { transition: moves, transitionDuration: CAMERA_MOVE_MS },
+  );
+}
+
+// ---------- Shapes ----------
 
 // The dot indices of some paper IDs. IDs that are not on the map are skipped.
 function indicesOf(paperIds) {
   return paperIds.map((id) => idToIndex.get(id)).filter((i) => i !== undefined);
 }
 
-// The average map position of some papers.
-function averagePosition(indices) {
-  const x = indices.reduce((sum, i) => sum + positions[i][0], 0) / indices.length;
-  const y = indices.reduce((sum, i) => sum + positions[i][1], 0) / indices.length;
-  return [x, y];
+// Make an SVG element with attributes.
+function shape(tag, attributes, parent) {
+  const element = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  parent.append(element);
+  return element;
 }
 
-// A ring around some papers. Its center is their average position. Its radius is their average
-// distance from that center, so the ring passes through the middle of the papers around the gap.
-function makeRing(indices) {
-  // An empty ring keeps rings[i] matched to gap number i.
-  if (indices.length === 0) return { centerX: 0, centerY: 0, radius: 0, indices };
-  const [centerX, centerY] = averagePosition(indices);
-  const distances = indices.map((i) => Math.hypot(positions[i][0] - centerX, positions[i][1] - centerY));
-  const radius = distances.reduce((sum, d) => sum + d, 0) / indices.length;
-  return { centerX, centerY, radius, indices };
-}
-
-// The [x, y] of one corner of a ring. Corner 0 sits to the right of the center.
-// Each next corner turns 360 / RING_CORNERS degrees around the center (7.5 degrees for 48 corners).
-function corner(ring, cornerNumber) {
-  const angle = (2 * Math.PI * cornerNumber) / RING_CORNERS;
-  return [ring.centerX + ring.radius * Math.cos(angle), ring.centerY + ring.radius * Math.sin(angle)];
-}
-
-// A solid ring: one closed line through all corners.
-function solidRing(ring) {
-  const vertices = [];
-  // The last corner number, RING_CORNERS, is at the same place as corner 0, so it closes the line.
-  for (let cornerNumber = 0; cornerNumber <= RING_CORNERS; cornerNumber++) vertices.push(corner(ring, cornerNumber));
-  return [vertices];
-}
-
-// A dashed ring: one short line from each even corner to the next corner (48 / 2 = 24 dashes).
-function dashedRing(ring) {
-  const dashes = [];
-  for (let cornerNumber = 0; cornerNumber < RING_CORNERS; cornerNumber += 2) {
-    dashes.push([corner(ring, cornerNumber), corner(ring, cornerNumber + 1)]);
+// The star as 10 corners around (0, 0), with the tips at distance 1. placeShapes() scales it.
+// The even corners are the 5 tips, and the odd corners are the 5 inner corners. Each corner turns 180 / 5 = 36 degrees from the one before.
+function starPoints() {
+  const corners = [];
+  for (let corner = 0; corner < STAR_POINTS * 2; corner++) {
+    const distance = corner % 2 === 0 ? 1 : STAR_INNER_RATIO;
+    const angle = (corner * Math.PI) / STAR_POINTS - Math.PI / 2; // the first tip points up on the screen
+    corners.push(`${distance * Math.cos(angle)},${distance * Math.sin(angle)}`);
   }
-  return dashes;
+  return corners.join(' ');
 }
 
-// A closed line for a star with 10 corners. The even corners are the 5 tips, and the odd corners
-// are the 5 inner corners. Each corner turns 180 / 5 = 36 degrees from the one before.
-// Dividing by the zoom keeps the star's screen size the same at every zoom.
-function makeStar([centerX, centerY]) {
-  const tipDistance = STAR_SIZE / zoom;
-  const vertices = [];
-  // The last corner number, STAR_POINTS * 2, is at the same place as corner 0, so it closes the line.
-  for (let cornerNumber = 0; cornerNumber <= STAR_POINTS * 2; cornerNumber++) {
-    const distance = cornerNumber % 2 === 0 ? tipDistance : tipDistance * STAR_INNER_RATIO;
-    const angle = Math.PI / 2 + (Math.PI * cornerNumber) / STAR_POINTS; // first tip points up
-    vertices.push([centerX + distance * Math.cos(angle), centerY + distance * Math.sin(angle)]);
+// One gap: its center (the pin), the dots of its papers, and its radius (see RING_PADDING in config.js). The camera and the label placement use the radius.
+function makeGap(gap) {
+  const indices = indicesOf(gap.papers.map((p) => p.id));
+  const center = toMapUnits(gap.pin);
+  const distances = indices.map((i) => Math.hypot(positions[i][0] - center[0], positions[i][1] - center[1])).sort((a, b) => a - b);
+  const eighth = distances[Math.min(7, distances.length - 1)]; // the 8th nearest paper: the 2 farthest may lie outside the radius
+  return { center, indices, radius: Math.min(RING_MAX_RADIUS, Math.max(RING_MIN_RADIUS, RING_PADDING * eighth)) };
+}
+
+// The shapes of the selected gap: the lines, and the pin marker at the gap's center. The marker is a circle with a white fill,
+// so no line shows in the middle. It has a dashed outline (dashed like the logo) for the missing paper, and the gap's number inside. Switching gaps moves them.
+function makeMark() {
+  const group = shape('g', {}, shapes);
+  const lines = shape('g', {}, group); // first in the group, so the pin marker lies above the lines
+  // 11 dashes of 3.2 px and 11 gaps of 2.5 px fill the circumference of 62.8 px exactly.
+  const pin = shape('circle', { r: PIN_RADIUS, fill: MAP_BACKGROUND, stroke: ACCENT_COLOR, 'stroke-width': 1.5, 'stroke-dasharray': '3.2 2.51' }, group);
+  const number = shape('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: ACCENT_COLOR }, group);
+  return { group, pin, number, screen: null, lines }; // screen is { x, y, r } of the gap's radius in pixels
+}
+
+// A path for the lines of one style. The path is empty until its coordinates are set.
+function linePath(color, width, opacity) {
+  return shape('path', { fill: 'none', stroke: color, 'stroke-width': width, 'stroke-opacity': opacity, 'vector-effect': 'non-scaling-stroke' }, mark.lines);
+}
+
+// The path data of the lines from the points [dx, dy] to (0, 0): one "M dx dy L 0 0" for each point.
+function lineData(points) {
+  return points.map(([dx, dy]) => `M${dx} ${dy}L0 0`).join('');
+}
+
+// Draw the lines of the selected gap. The lines are in map units and measured from the pin, so placeShapes() only has to move and scale the group.
+function drawLines() {
+  mark.lines.replaceChildren();
+  const gap = gaps[selectedGap];
+  const own = new Set(gap.indices);
+  const fromPin = (i) => [positions[i][0] - gap.center[0], positions[i][1] - gap.center[1]];
+  // The many: every paper of the map within LINE_REACH x the gap's radius of the pin, without the gap's own papers.
+  // One scan over all dots finds them. If more than LINE_PAPER_COUNT lie inside, an even share of them stays, taken in index order,
+  // so the same gap always draws the same lines, and the kept papers cover the whole circle.
+  // Example: 1,000 papers lie inside and LINE_PAPER_COUNT is 400. Kept paper number j is paper floor(j x 1000 / 400) of the 1,000.
+  const reach = LINE_REACH * gap.radius;
+  const inside = [];
+  for (let i = 0; i < positions.length; i++) {
+    const dx = positions[i][0] - gap.center[0], dy = positions[i][1] - gap.center[1];
+    if (dx * dx + dy * dy <= reach * reach && !own.has(i)) inside.push(i);
   }
-  return vertices;
+  const kept = inside.length <= LINE_PAPER_COUNT ? inside : Array.from({ length: LINE_PAPER_COUNT }, (_, j) => inside[Math.floor((j * inside.length) / LINE_PAPER_COUNT)]);
+  const many = kept.map((i) => {
+    const point = fromPin(i);
+    return { point, distance: Math.hypot(point[0], point[1]) };
+  }).filter((paper) => paper.distance > 0);
+  const ownPoints = gap.indices.map(fromPin);
+  if (ownPoints.length === 0) return; // none of the gap's papers is on the map
+  drawBranches(many, ownPoints);
+  // The red lines come last, so they lie above the thin ones.
+  linePath(ACCENT_COLOR, GAP_LINE.width, GAP_LINE.opacity).setAttribute('d', lineData(ownPoints));
 }
 
-// Pixels on screen for one map unit at the current zoom.
-// At zoom 1, the map's 2 units fill the shorter side of the canvas.
-function pixelsPerUnit() {
-  return (Math.min(mapCanvas.clientWidth, mapCanvas.clientHeight) / 2) * zoom;
-}
-
-// The radius of a dot on screen, in pixels. The library grows dots by asinh(zoom) / asinh(1)
-// above zoom 1 (its default "asinh" point scale mode). At zoom 1 or below, the size follows the zoom.
-// Example: at zoom 20, a dot is 2 x asinh(20) / asinh(1) = 2 x 3.69 / 0.88 = 8.4 pixels wide.
-function dotRadius() {
-  const growth = zoom > 1 ? Math.asinh(zoom) / Math.asinh(1) : zoom;
-  return (DOT_SIZE / 2) * growth;
-}
-
-// Draw all rings, the star, and the highlight ring. The selected ring is solid and wider; the others are dashed.
-function redraw() {
-  const lines = [];
-  rings.forEach((ring, gapNumber) => {
-    if (ring.indices.length === 0) return; // a gap with no papers on the map has no ring
-    const isSelected = gapNumber === selectedGap;
-    const ringLines = isSelected ? solidRing(ring) : dashedRing(ring); // 1 closed line, or 24 dashes
-    for (const vertices of ringLines) {
-      lines.push({ vertices, lineColor: ACCENT_COLOR, lineWidth: isSelected ? SELECTED_RING_WIDTH : RING_WIDTH });
+// Each of the many papers gets one thin line to its parent. The parent is the paper with the smallest cost among the many and the 10 papers of the gap
+// that lie closer to the pin than this paper:
+//   cost = distance(paper, candidate) + BRANCH_STRAIGHTNESS x detour
+//   detour = distance(paper, candidate) + distance(candidate, pin) - distance(paper, pin)
+// The detour is 0 when the candidate lies on the straight way from the paper to the pin. So a larger BRANCH_STRAIGHTNESS prefers a parent on the way in,
+// and the branches head toward the gap. With 0, the parent is simply the nearest candidate.
+// Example: a paper 10 from the pin has a candidate A that is 2 away from it and 9 from the pin, and a candidate B that is 5 away and 5 from the pin.
+// The detour of A is 2 + 9 - 10 = 1 and the detour of B is 5 + 5 - 10 = 0. With straightness 0, A wins (2 against 5). With straightness 3, A costs 2 + 3 = 5 and B costs 5 + 0 = 5.
+// If no paper lies closer to the pin, the parent is the nearest of the 10 papers.
+function drawBranches(many, ownPoints) {
+  const all = [...many, ...ownPoints.map((point) => ({ point, distance: Math.hypot(point[0], point[1]), own: true }))];
+  const between = (a, b) => Math.hypot(a.point[0] - b.point[0], a.point[1] - b.point[1]);
+  for (const paper of many) {
+    let parent = null, best = Infinity;
+    for (const other of all) {
+      if (other === paper || other.distance >= paper.distance) continue;
+      const away = between(paper, other);
+      const cost = away + BRANCH_STRAIGHTNESS * (away + other.distance - paper.distance);
+      if (cost < best) { best = cost; parent = other; }
     }
-  });
-  if (starCenter) lines.push({ vertices: makeStar(starCenter), lineColor: INK_COLOR, lineWidth: RING_WIDTH });
-  if (highlightedPosition) {
-    // A thin ring 7 px outside the dot: 3 px for the dot's red selection outline and 4 px of space.
-    // Pixels divided by pixels per map unit give the radius in map units.
-    const radius = (dotRadius() + 7) / pixelsPerUnit();
-    const [highlightLine] = solidRing({ centerX: highlightedPosition[0], centerY: highlightedPosition[1], radius });
-    lines.push({ vertices: highlightLine, lineColor: INK_COLOR, lineWidth: 2 });
+    if (!parent) {
+      best = Infinity;
+      for (const other of all) {
+        if (!other.own) continue;
+        const away = between(paper, other);
+        if (away < best) { best = away; parent = other; }
+      }
+    }
+    paper.parent = parent;
   }
-  scatterplot.drawAnnotations(lines);
+  // The number of papers that flow through each paper's line: itself plus every paper whose chain of parents passes through it.
+  // Going from the farthest paper to the nearest, each paper adds its flow to its parent before the parent is read.
+  const flow = new Map(all.map((paper) => [paper, 1]));
+  for (const paper of [...many].sort((a, b) => b.distance - a.distance)) flow.set(paper.parent, flow.get(paper.parent) + flow.get(paper));
+  // One path for each class. A line goes in the last class whose minPapers its flow reaches.
+  const classOf = (count) => BRANCH_CLASSES.reduce((best, branchClass, index) => (count >= branchClass.minPapers ? index : best), 0);
+  const groups = BRANCH_CLASSES.map(() => []);
+  for (const paper of many) groups[classOf(flow.get(paper))].push(paper);
+  groups.forEach((papers, index) => {
+    const { width, opacity } = BRANCH_CLASSES[index];
+    const path = linePath(INK_COLOR, width, opacity);
+    path.setAttribute('d', papers.map((paper) => `M${paper.point[0]} ${paper.point[1]}L${paper.parent.point[0]} ${paper.parent.point[1]}`).join(''));
+  });
 }
 
-// Zoom so that the papers fill the part of the map that no panel covers.
-// The box around the papers grows by ZOOM_PADDING. Then it grows to the right by the covered share,
-// so the papers sit left of the panel. Example: a panel covers 31% of the width, so the box
-// becomes 1 / (1 - 0.31) = 1.45 times wider. The library centers the box and fits it in the view.
-function zoomTo(indices) {
-  if (indices.length === 0) return;
-  const [xMin, xMax] = minMax(indices.map((i) => positions[i][0]));
-  const [yMin, yMax] = minMax(indices.map((i) => positions[i][1]));
-  const paddingScale = 1 + ZOOM_PADDING;
-  const width = Math.max(xMax - xMin, 0.01) * paddingScale; // 0.01: a minimum size for a single paper
-  const height = Math.max(yMax - yMin, 0.01) * paddingScale;
-  // The share of the map width that the panel covers, such as 0.31.
-  // At most half: above that, centering the wider box no longer keeps the papers left of the panel.
-  const coveredShare = Math.min(0.5, getCoveredWidth() / mapCanvas.clientWidth);
-  // The lower-left corner of the padded box. The papers' center stays in the middle of the box.
-  const left = (xMin + xMax) / 2 - width / 2;
-  const bottom = (yMin + yMax) / 2 - height / 2;
-  scatterplot.zoomToArea({ x: left, y: bottom, width: width / (1 - coveredShare), height }, { transition: true });
+// Put every shape at its place on the screen. This runs at every camera change.
+function placeShapes() {
+  if (!scatterplot) return;
+  const { ax, bx, ay, by, half } = screenTransform();
+  const at = ([x, y]) => [ax * x + bx, ay * y + by];
+  if (mark) {
+    const gap = gaps[selectedGap];
+    const [x, y] = at(gap.center);
+    const r = gap.radius * ax;
+    mark.screen = { x, y, r };
+    mark.pin.setAttribute('cx', x);
+    mark.pin.setAttribute('cy', y);
+    mark.number.setAttribute('x', x);
+    mark.number.setAttribute('y', y);
+    // The lines are in map units around the pin. ay is negative, so the scale also flips the y axis like the dots.
+    mark.lines.setAttribute('transform', `translate(${x} ${y}) scale(${ax} ${ay})`);
+  }
+  if (star) {
+    const [x, y] = at(star.center);
+    star.screen = { x, y, r: STAR_SIZE * half };
+    star.shape.setAttribute('transform', `translate(${x} ${y}) scale(${star.screen.r})`);
+  }
+  for (const { index, circle } of outlines) {
+    const [x, y] = at(positions[index]);
+    circle.setAttribute('cx', x);
+    circle.setAttribute('cy', y);
+    circle.setAttribute('r', dotSize() / 2 + 2 * LIT_DOT_EXTRA); // dots grow with the zoom, so the outline grows too
+  }
+  if (highlight) {
+    const [x, y] = at(positions[highlight.index]);
+    highlight.circle.setAttribute('cx', x);
+    highlight.circle.setAttribute('cy', y);
+    highlight.circle.setAttribute('r', dotSize() / 2 + LIT_DOT_EXTRA + 5);
+  }
+}
+
+// Show what is lit: the related papers, or only the papers of the selected gap. The library fades every other dot.
+// The papers of the selected gap also get a larger disc with a white outline.
+function showLook() {
+  const gap = gaps[selectedGap];
+  const lit = gap ? gap.indices : related;
+  scatterplot.set({ opacityInactiveScale: gap ? GAP_INACTIVE_OPACITY : INACTIVE_POINT_OPACITY });
+  if (lit.length > 0) scatterplot.select(lit, { preventEvent: true });
+  else scatterplot.deselect({ preventEvent: true });
+
+  for (const { circle } of outlines) circle.remove();
+  outlines = (gap ? gap.indices : []).map((index) => ({
+    index,
+    circle: shape('circle', { fill: palette[colorValues[index]], stroke: '#fff', 'stroke-width': 2 }, shapes),
+  }));
+  if (star) shapes.append(star.shape); // the star stays on top of the outlines
+  placeShapes();
+  scheduleLabels();
 }
 
 // ---------- Functions for main.js ----------
 
-// Draw a /search response: one dashed ring per gap, and the query star. Then zoom to show all rings.
-export function showResults(response) {
-  rings = response.gaps.map((gap) => makeRing(indicesOf(gap.papers.map((p) => p.id))));
+// Remove every shape: the gap's lines and pin marker, the star, the outlines, and the ring around a pointed-at paper.
+function clearShapes() {
+  shapes.replaceChildren();
+  gaps = [];
+  mark = null;
+  outlines = [];
+  highlight = null;
+  star = null;
   selectedGap = -1;
-  highlightedPosition = null;
-  // The star sits at the average position of the papers nearest the query.
-  const nearest = indicesOf(response.nearest_papers || []);
-  starCenter = SHOW_QUERY_STAR && nearest.length > 0 ? averagePosition(nearest) : null;
-  scatterplot.deselect();
-  redraw();
-  zoomTo(rings.flatMap((ring) => ring.indices));
 }
 
-// Select one gap: its ring becomes solid, its papers turn red, the other dots fade, and the map zooms to it.
-export function selectGap(index) {
-  const ring = rings[index];
-  if (!ring) return;
-  selectedGap = index;
-  redraw();
-  scatterplot.select(ring.indices, { preventEvent: true });
-  zoomTo(ring.indices);
+// Show a /topic response: the related papers are lit, the star marks the search, and the camera moves to the star.
+export function showTopic(topic) {
+  clearShapes();
+  related = indicesOf(topic.related_papers);
+  // The star always exists, because the camera returns to its position. SHOW_QUERY_STAR only hides its shape.
+  const starShape = shape('polygon', { points: starPoints(), fill: INK_COLOR, stroke: '#fff', 'stroke-width': 1.2, 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke' }, shapes);
+  starShape.style.display = SHOW_QUERY_STAR ? '' : 'none';
+  star = { center: toMapUnits(topic.star), screen: null, shape: starShape };
+  showLook();
+  flyToStar();
+}
+
+function flyToStar() {
+  flyTo(star.center[0], star.center[1], TOPIC_VIEW_WIDTH, TOPIC_VIEW_WIDTH);
+}
+
+// Show the gaps of a /gaps response on top of the topic on screen, with gap number `number` selected.
+export function showGaps(response, number) {
+  gaps = response.gaps.map(makeGap);
+  mark = makeMark();
+  selectGap(number);
+}
+
+// Select one gap. Its papers light up, the other dots fade, and the camera moves so that its radius fills GAP_VIEW_FILL of the free height.
+export function selectGap(number) {
+  if (!gaps[number]) return;
+  selectedGap = number;
+  mark.number.textContent = String(number + 1);
+  drawLines();
+  showLook();
+  const { center, radius } = gaps[number];
+  const size = Math.max(GAP_VIEW_MIN_WIDTH, (2 * radius) / GAP_VIEW_FILL);
+  flyTo(center[0], center[1], size, size);
+}
+
+// Remove the gap and keep the topic. The camera returns to the star.
+export function hideGaps() {
+  if (mark) mark.group.remove();
+  mark = null;
+  gaps = [];
+  selectedGap = -1;
+  showLook();
+  flyToStar();
 }
 
 // Draw a thin black ring around one paper's dot. null removes the ring.
-// (The library's own hover outline is hidden under the red selection, so the page draws its own ring.)
 export function highlightPaper(id) {
+  if (!shapes) return; // the map is not drawn yet
+  if (highlight) highlight.circle.remove();
   const [index] = indicesOf(id === null ? [] : [id]); // undefined if id is null or not on the map
-  highlightedPosition = index === undefined ? null : positions[index];
-  if (scatterplot) redraw();
+  highlight = null;
+  if (index === undefined) return;
+  const circle = shape('circle', { fill: 'none', stroke: INK_COLOR, 'stroke-width': 1.5 }, shapes);
+  highlight = { index, circle };
+  placeShapes();
 }
 
-// Remove all rings and the star, and show the full map again.
+// Remove everything that a search drew, and show the full map again.
 export function clearResults() {
-  rings = [];
-  selectedGap = -1;
-  starCenter = null;
-  highlightedPosition = null;
-  scatterplot.clearAnnotations();
-  scatterplot.deselect();
+  clearShapes();
+  related = [];
+  showLook();
   scatterplot.zoomToOrigin({ transition: true });
 }

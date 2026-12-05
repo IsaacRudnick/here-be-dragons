@@ -4,17 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Here Be Dragons</title>
+  <!-- The tab icon is the brand mark (a dashed red circle). It is inline, so the page needs no icon file. -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='%23d03a2b' stroke-width='2' stroke-dasharray='3.3 2.4'/%3E%3C/svg%3E">
   <!-- Font: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
-<!-- The "landing" class shows the start page. main.js removes it after the first search. -->
+<!-- The "landing" class shows the start page. main.js removes it after the first search, or when the visitor explores the map. -->
 <body class="landing">
   <header id="top-bar">
     <a id="home-link" class="brand" href="./" title="Back to the start page">
-      <!-- A small dashed circle, like the gap rings on the map -->
+      <!-- A small dashed circle, like the pin marker of a gap on the map -->
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">Here Be Dragons</span>
     </a>
@@ -25,8 +27,8 @@
   <div id="landing-veil" aria-hidden="true"></div>
 
   <section id="landing-head">
-    <h1>Find the gaps in computer science research</h1>
-    <p>Search a topic. The map marks the spots where no paper exists yet.</p>
+    <h1>Explore computer science research</h1>
+    <p>Search a topic to see where it sits on the map. Then find the gaps in it.</p>
   </section>
 
   <!-- The search box. It sits in the middle of the start page, then moves into the top bar. -->
@@ -41,7 +43,7 @@
         <button type="button" class="method-button active" data-method="specter2" title="SPECTER2 compares meaning that it learned from citations">SPECTER2</button>
         <button type="button" class="method-button" data-method="tfidf" title="TF-IDF compares the words that papers share">TF-IDF</button>
       </div>
-      <button type="submit" id="search-button" aria-label="Find gaps" title="Find gaps" disabled>
+      <button type="submit" id="search-button" aria-label="Search" title="Search" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 12 H19 M13 6 L19 12 L13 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
@@ -54,7 +56,8 @@
       <span class="examples-label">Try</span>
       <div id="examples"></div>
     </div>
-    <p class="landing-note">Each dot on the map is an arXiv paper. A red ring marks a <strong>gap</strong>: a spot where related papers surround an area, but no paper sits in the middle. For each gap, an AI model drafts the missing paper.</p>
+    <button type="button" id="explore-button">Explore the map <span aria-hidden="true">&rarr;</span></button>
+    <p class="landing-note">Each dot on the map is an arXiv paper. A search lights up the related papers. Then <strong>Find gaps</strong> marks the spots that related papers surround but where no paper sits. For each spot, an AI model drafts the missing paper and checks it against real papers.</p>
     <p class="landing-note faint">SPECTER2 compares meaning that it learned from citations. TF-IDF compares the words that papers share.</p>
   </section>
 
@@ -63,23 +66,29 @@
     <canvas id="map-canvas"></canvas>
     <div id="legend"></div>
 
-    <!-- Top center: the loading message and the error message -->
+    <!-- Top center: the progress line (a spinner or a red dot, then the numbers of the search) and the error message -->
     <div id="map-status">
-      <p id="status"></p>
+      <p id="progress" hidden><span class="progress-mark"></span><span id="progress-text"></span></p>
       <div id="error-notice" hidden></div>
     </div>
 
     <p id="map-hint">Scroll to zoom &middot; Drag to pan &middot; Click a dot to read it</p>
     <div id="tooltip"></div>
 
-    <!-- Right: the gaps that the search found. The panel slides in when it has cards. -->
+    <!-- Right: the topic of the search, or its gaps. main.js sets data-view to "topic" or "gaps". Without data-view, the panel slides out. -->
     <aside id="gap-panel">
       <div class="gap-panel-head">
         <div>
-          <h2 id="gap-heading">Gaps</h2>
+          <h2 id="gap-heading">Topic</h2>
           <p id="gap-subheading"></p>
+          <button type="button" id="back-button" class="link-button" hidden>&larr; Back to topic</button>
         </div>
         <button type="button" id="gap-toggle">Hide</button>
+      </div>
+      <div id="topic-body"></div>
+      <div id="topic-foot">
+        <button type="button" id="find-gaps">Find gaps</button>
+        <p>Finds spots that related papers surround but where no paper sits. An AI model drafts the missing paper.</p>
       </div>
       <div id="gap-list"></div>
     </aside>

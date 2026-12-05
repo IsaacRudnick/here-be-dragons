@@ -1,67 +1,63 @@
 # Website
 
-The website is the part of Here Be Dragons that visitors use. It shows a search box, a map where each dot is one paper, and the 5 research gaps that the engine finds for a query. A research gap is a spot where related papers surround an area, but no paper sits in the middle.
+The website is the part of Here Be Dragons that visitors use. It shows a search box and a map where each dot is one arXiv computer science paper. It also shows the gaps (up to 3) that the engine finds for a search. A gap is a spot that related papers surround but where no paper sits. The site is static: it has no build step. The Python engine in `engine/` serves it.
 
 ## How a visitor uses the site
 
-1. **The visitor types a topic** on the start page, or clicks an example search. A switch in the search box picks the method: SPECTER2 or TF-IDF.
-2. **The gap panel opens on the right.** It shows one card for each gap. The map shows a red ring around each gap and a star among the papers nearest the query.
-3. **A click on a gap card** shows the details of the gap and zooms the map to its ring.
-4. **A click on a dot, or on a paper title in a card,** opens the paper card with the title and the abstract.
+1. **Search.** The visitor types a topic, or clicks an example search. A switch in the search box picks the method: SPECTER2 or TF-IDF. "Explore the map" opens the map without a search.
+2. **Read the topic view.** The map lights the related papers and shows a star at the map position of the search. The panel on the right lists the nearest papers and has a "Find gaps" button.
+3. **Find gaps.** The panel shows one card for each gap. Each card shows "Drafting the idea" until the write-up of that gap arrives. A write-up is the title and abstract of the paper that could fill the gap.
+4. **Select a gap.** A click on a card selects the gap and shows it on the map. A click on an expanded card's title collapses it.
+5. **Read a paper.** A click on a dot, or on a paper title in a card, opens the paper card. Resting the pointer on a dot shows its title.
+
+Keyboard shortcuts: "/" focuses the search box, the arrow keys select a gap, Enter expands or collapses the selected card, and Escape closes the paper card.
 
 ## Run the site
 
-1. **Copy the input files.** Copy the files in [Input files](#input-files) into `website/data/`. Git ignores that folder, so each team member copies the files by hand. Create the folder if it does not exist.
-2. **Start a web server.** Open a terminal in the repository folder and run:
+1. Put the input files in `website/data/` (see [Input files](#input-files)).
+2. Start the engine from the repository folder with `python -m engine.server`. [engine/README.md](../engine/README.md) explains the engine setup.
+3. Open `http://localhost:8000`.
 
-   ```
-   cd website
-   python -m http.server 8080
-   ```
-
-3. **Open the page.** Go to `http://localhost:8080` in a browser.
-
-Opening `index.html` as a file does not work. The browser loads the code files as modules, and it only does that over HTTP. The page also needs internet access, because it loads the map library and the font from the web.
-
-If the map is empty, open the browser console. It names the file that did not load.
-
-## Connect to an engine
-
-Set `ENGINE_URL` in `config.js`:
-
-- `"http://localhost:8000"` sends each search to an engine on your computer.
-- `"practice"` uses the saved example response for every query. The engine does not run.
-- `""` sends each search to the server that serves the page. Use it if the engine's own server also serves the files in `website/`.
-
-The page uses two engine requests. `GET /search` returns the gaps for a query, and `GET /paper` returns the title and abstract of one paper. [engine/OVERVIEW.md](../engine/OVERVIEW.md) gives both formats.
-
-With `python -m http.server`, the page and the engine run on different ports. Then the engine must allow requests from other addresses (CORS, cross-origin resource sharing), or the browser blocks its answers. If the engine's server also serves the page, CORS does not apply.
-
-## Settings
-
-All settings are in `config.js`. A comment above each setting tells what it does. Change a value there, then reload the page.
+The engine serves the files in `website/`, so no second server runs. Opening `index.html` as a file does not work, because the browser loads the code files as modules only over HTTP. The page also needs internet access for the map library and the font.
 
 ## Input files
 
-Put these files in `website/data/`. The exact formats are in the OVERVIEW files of the teams that make them.
+Git ignores `website/data/`. Copy the files into it by hand.
 
-| File | Comes from | What the website uses it for | Format |
-| --- | --- | --- | --- |
-| `map_points.json` | Data | The ID, map position, color numbers, and arXiv category of each paper: one dot per paper | [data/OVERVIEW.md](../data/OVERVIEW.md), "The map file" |
-| `example_response.json` | Engine | One saved `/search` response. Practice mode shows it for every query. | [engine/OVERVIEW.md](../engine/OVERVIEW.md), "The response format" |
-| `map_labels.json` (optional) | Data | Topic labels over regions of the map. Without the file, the map has no labels. | A list of `{ "name", "level", "id", "size" }`: level 1 for large regions (shown zoomed out) and 2 for small ones, the ID of the paper the label sits on, and the region's paper count |
+| File | Comes from | What it holds |
+| --- | --- | --- |
+| `map_points.json` | Data part | The ID, map position, color, and category of each paper. See [data/README.md](../data/README.md). |
+| `example_response.json` | Engine | One saved search response with its write-ups, for practice mode. See [engine/README.md](../engine/README.md). |
+| `map_labels.json` (optional) | `data/map_regions.py` | Topic labels over regions of the map. Without it, the map has no labels. See [data/README.md](../data/README.md). |
 
-`data/map_regions.py` finds the regions and writes `map_labels.json`. TODO: the region names are placeholders written with Claude's help, not by the build. The LLM API step will write them.
+TODO: the label names in `map_labels.json` are placeholders written with Claude's help. The LLM API step will write the final names.
 
-The website finds each paper on the map by its ID. So the IDs must be the same strings in every input file and in every engine response.
+## Connect to an engine
+
+`ENGINE_URL` in `config.js` sets where the page sends its requests. The default `""` is the server that serves the page. The value `"practice"` turns on practice mode: the page reads the saved example response and ignores the query, and the engine does not run. Any other value, such as `"http://localhost:8000"`, is the address of an engine. That engine must allow requests from other addresses (CORS), and the engine in this repository does not. The engine requests are `/topic`, `/gaps`, `/writeup`, and `/paper`. `engine.js` makes them.
+
+## The address
+
+The page keeps the search in the URL, so a copied link reopens the same search and gap. The "Copy link" button copies that link. The Back and Forward buttons of the browser move between views.
+
+## How the map shows a search
+
+- **Topic view.** The related papers stay bright and the other dots fade. A star marks the map position of the search.
+- **Gap view.** Only the 10 papers of the selected gap stay bright. A dashed circle with the gap's number marks the missing paper.
+- **Red lines.** One red line runs from each of the 10 papers to the missing paper.
+- **Thin gray lines.** Each paper around the gap links to one paper that is closer to the missing paper, chosen to minimize the link's length plus a fraction of the straight-line distance that remains from there to the missing paper. A line is thicker where more papers' paths use it.
 
 ## Code files
 
 | File | What it does |
 | --- | --- |
-| `index.html` | Holds the page layout: the top bar, the start page text, the search box, and the map with the gap panel and the paper card over it. |
-| `style.css` | Holds the page style: white and light gray, black text, and one red color for the gaps. Its colors are at the top of the file. |
-| `config.js` | Holds every setting in one file. |
-| `map.js` | Loads the map file, then draws the dots, the topic labels, the rings, the star, and the highlight ring. |
-| `engine.js` | Gets results from the engine, or from the saved example file in practice mode. |
-| `main.js` | Connects the page parts: the start page and its example searches, the search box, the gap panel, the paper card, the tooltip, and the URL. |
+| `index.html` | Holds the page layout. |
+| `style.css` | Holds the page style. |
+| `config.js` | Holds every setting. |
+| `engine.js` | Gets results from the engine, or from the example file in practice mode. |
+| `main.js` | Connects the page: the search, the panel and its cards, the paper card, and the URL. |
+| `map.js` | Draws the dots, the labels, the star, and the selected gap. |
+
+## Settings
+
+Every setting is in `config.js`. A comment above each setting says what it does.

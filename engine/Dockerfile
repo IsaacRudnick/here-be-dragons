@@ -6,6 +6,7 @@
 #   docker run --rm -p 8000:8000 ^
 #     -v "%CD%\data\artifacts:/app/data/artifacts" ^
 #     -v "%CD%\engine\indexes:/app/engine/indexes" ^
+#     -v "%CD%\website\data:/app/website/data" ^
 #     --env-file engine/.env ^
 #     here-be-dragons-engine
 
@@ -19,6 +20,7 @@ RUN pip install --no-cache-dir -r /tmp/data-requirements.txt -r /tmp/engine-requ
 
 COPY data /app/data
 COPY engine /app/engine
+COPY website /app/website
 
 ENV ENGINE_HOST=0.0.0.0
 ENV ENGINE_PORT=8000

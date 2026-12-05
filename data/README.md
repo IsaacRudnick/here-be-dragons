@@ -6,7 +6,7 @@ This folder turns the arXiv metadata snapshot into files that the engine and the
 
 ### Get the files
 
-Get the built `artifacts/` folder from Isaac, and put it at `data/artifacts/`. You can also build it yourself (see [Build the files](#build-the-files)).
+Build the `data/artifacts/` folder with the steps in [Build the files](#build-the-files).
 
 The engine needs these 6 files. Every file with one row per paper uses the same row order.
 
@@ -91,7 +91,7 @@ The table holds each paper with a computer science category listed first, such a
 
 ## Build the files
 
-Only the person who builds the files needs this section. The build uses a GPU and takes about 4.5 hours for the full data. These steps are for Windows with an NVIDIA GPU. A Mac has no NVIDIA GPU, so SPECTER2 would run on the CPU there.
+The build uses a GPU and takes about 4.5 hours for the full data. These steps are for Windows with an NVIDIA GPU. A Mac has no NVIDIA GPU, so SPECTER2 would run on the CPU there.
 
 1. Remove the CPU-only PyTorch that `requirements.txt` installs on Windows:
 

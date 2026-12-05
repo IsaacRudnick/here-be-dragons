@@ -3,3 +3,4 @@ fastapi==0.165.0
 uvicorn==0.54.0
 numpy==2.5.5
 python-dotenv==1.2.4
+anthropic==2.16.0

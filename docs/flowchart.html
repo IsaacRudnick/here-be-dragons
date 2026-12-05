@@ -83,11 +83,8 @@
   .gc.sel { background: #fdecea; border-color: #efb4ac; }
   .num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; }
   .num.f { background: #d03a2b; color: #fff; }
-  .num.d { border: 2px dashed #d03a2b; color: #d03a2b; }
   .gc .t { font-weight: 700; font-size: 16px; line-height: 1.3; }
   .gc .a { font-size: 14px; color: #444; line-height: 1.4; margin-top: 3px; }
-  .gc .w { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; color: #a8281c; margin-top: 7px; }
-  .gc .wt { font-size: 14px; color: #333; line-height: 1.4; }
   .pcard { position: absolute; left: 16px; top: 350px; width: 385px; background: #fff; border: 1px solid #d8d8d8; border-radius: 8px; box-shadow: 0 3px 14px rgba(0,0,0,.14); padding: 10px 14px; }
   .pcard .pl { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #777; }
   .pcard .pt { font-weight: 700; font-size: 16.5px; line-height: 1.3; margin: 2px 0; }
@@ -120,7 +117,7 @@
   <h3><span class="badge">2</span>Cleaning</h3>
   <ul><li>Keep 3 or 4 computer science categories (e.g. robotics)</li><li>Date = first submission</li><li>Remove duplicates and papers with no abstract</li></ul>
   <div class="k">Result</div>
-  <p style="margin-bottom:2px">100,000 to 500,000 papers</p>
+  <p style="margin-bottom:2px">699,120 papers</p>
   <code>papers.parquet</code>
 </div>
 
@@ -154,7 +151,7 @@
 <div class="box data" style="left:1649px;top:400px;width:691px;height:180px">
   <h3><span class="badge">6</span>Hand-off to the engine</h3>
   <ul>
-    <li><code>papers.parquet</code>: titles and abstracts</li>
+    <li><code>papers.parquet</code>: titles and abstracts. <code>map_points.json</code>: the map positions</li>
     <li>The 64-number vectors for both methods (the full-size vectors stay in Data)</li>
     <li><code>encode_query(text, method)</code>: a function that turns a query into 64 numbers, the same way as the papers</li>
   </ul>
@@ -162,7 +159,7 @@
 
 <!-- ================= ENGINE ================= -->
 <div class="band eng" style="top:650px;height:690px"></div>
-<div class="band-head eng" style="top:670px;--c:var(--red)"><b>ENGINE</b>Rio &amp; Aditya · search plus gap write-ups · steps 1 to 6 run on every search</div>
+<div class="band-head eng" style="top:670px;--c:var(--red)"><b>ENGINE</b>Rio &amp; Aditya · search plus gap write-ups · steps 1 to 3 run on every search, steps 4 to 6 run after “Find gaps”</div>
 
 <div class="box eng" style="left:59px;top:720px;width:2281px;height:122px">
   <h3 style="margin-bottom:4px"><span class="badge">0</span>Search index (built once, before any searches)</h3>
@@ -174,10 +171,12 @@
 
 <div class="box eng" style="left:59px;top:900px;width:360px;height:370px">
   <h3><span class="badge">1</span>Web server</h3>
-  <p>Python web server (for example FastAPI), on localhost for now. Answers in JSON. Allows requests from the website (CORS).</p>
-  <div class="k">Two requests</div>
-  <div><code>/search?q=...&amp;method=...</code> returns the 5 gaps, each with its write-up and the real papers around it, plus the 10 papers nearest the query.</div>
-  <div style="margin-top:6px"><code>/paper?id=...</code> returns one paper's title and abstract.</div>
+  <p>Python web server (for example FastAPI), on localhost for now. Answers in JSON. Also serves the website files, so one process runs everything.</p>
+  <div class="k">The website's four requests</div>
+  <div><code>/topic</code>: the 700 related papers, the 5 nearest, and the star</div>
+  <div style="margin-top:4px"><code>/gaps</code>: up to 3 gaps, in under 1 s</div>
+  <div style="margin-top:4px"><code>/writeup</code>: one gap's text, written during the request (7 to 23 s)</div>
+  <div style="margin-top:4px"><code>/paper</code>: one paper's title and abstract</div>
 </div>
 
 <div class="box eng" style="left:467px;top:900px;width:290px;height:370px">
@@ -189,27 +188,29 @@
 
 <div class="box eng" style="left:805px;top:900px;width:320px;height:370px">
   <h3><span class="badge">3</span>Nearby papers</h3>
-  <ul><li>Find the 400 papers closest to the query</li><li>Uses the 64-number paper vectors from Data</li><li>The 10 closest also go to the website for the query's star</li></ul>
+  <ul><li>Find the 700 papers closest to the query: the related papers</li><li>Uses the 64-number paper vectors from Data</li><li>Star: the one of the 10 closest papers with the most related papers near it on the map</li><li>Pool: the related papers within 0.04 x map width of the star</li></ul>
 </div>
 
 <div class="box eng" style="left:1173px;top:900px;width:400px;height:370px">
   <h3><span class="badge">4</span>Empty spots</h3>
-  <ul><li>Pair up papers that are moderately far apart</li><li>Mark points 1/3, 1/2 and 2/3 of the way between each pair</li><li>About 3,000 candidate spots</li></ul>
+  <ul><li>Pair up pool papers that are moderately far apart</li><li>Take the midpoint of each pair, then move it to the centre of the 8 papers nearest it</li><li>About 5,000 candidate spots</li></ul>
   <div class="k">Score = product of</div>
-  <ul style="margin-bottom:0"><li>Emptiness: far from papers, compared with the local area</li><li>Surrounded: papers on all sides, not the map's edge</li><li>Relevance: close to the query</li></ul>
+  <ul style="margin-bottom:0"><li>Emptiness: far from papers, compared with the local area</li><li>Surrounded: papers on all sides, not the map's edge</li><li>Closeness: near the query</li></ul>
 </div>
 
 <div class="box eng" style="left:1621px;top:900px;width:260px;height:370px">
-  <h3><span class="badge">5</span>Top 5 gaps</h3>
-  <ul><li>Keep the 5 best spots</li><li>Skip spots too close to one already kept</li><li>Each gap = a spot + the 6 to 10 real papers around it</li></ul>
+  <h3><span class="badge">5</span>Up to 3 gaps</h3>
+  <ul><li>Keep the best spots, 3 gaps at most</li><li>Skip spots too close to one already kept, and gaps that share many papers with a better one</li><li>Each gap = a spot + the 10 real papers around it</li><li>Pin: an open spot among the 10 papers. The website draws the gap there</li></ul>
 </div>
 
 <div class="box eng" style="left:1929px;top:900px;width:411px;height:370px">
   <h3><span class="badge">6</span>Gap write-ups</h3>
-  <p style="margin-bottom:2px">An LLM (for example Claude Haiku 5.5) reads the query and the papers around the gap, grouped by side. It writes the:</p>
-  <ul><li>title of the missing paper</li><li>short abstract</li><li>papers it builds on</li><li>reason it doesn't exist yet</li></ul>
+  <p style="margin-bottom:2px">Claude reads the 10 papers of the gap and writes the:</p>
+  <ul><li>title, abstract, and papers it builds on</li><li>reason the paper doesn't exist yet</li></ul>
+  <div class="k" style="margin-top:2px">Writer: a monthly budget rule picks it</div>
+  <ul><li>Sonnet 5.5 drafts, Haiku 5.5 checks: $0.08 per new search</li><li>Haiku 5.5 does both: $0.006 per new search</li></ul>
   <div class="k" style="margin-top:2px">Checks</div>
-  <ul style="margin-bottom:0"><li>Abstract converted back to a vector must land in the gap, else 1 retry</li><li>Saved, so each gap is written once</li><li>Costs a fraction of a cent per gap</li></ul>
+  <ul style="margin-bottom:0"><li>Haiku checks the draft against the nearest real papers. If one covers it, 1 revision</li><li>Saved, so each gap is written once</li></ul>
 </div>
 
 <!-- ================= WEBSITE ================= -->
@@ -217,7 +218,7 @@
 <div class="band-head web" style="top:1392px;left:400px;--c:var(--ink)"><b>WEBSITE</b>Isaac · what users see</div>
 
 <div class="frame">
-  <div class="titlebar"><i style="background:#d23b2e"></i><i style="background:#f0b323"></i><i style="background:#1f4fa8"></i><span>Search page (sketch; the result shown is a made-up example)</span></div>
+  <div class="titlebar"><i style="background:#d23b2e"></i><i style="background:#f0b323"></i><i style="background:#1f4fa8"></i><span>Gap view after “Find gaps” (sketch; the result shown is a made-up example)</span></div>
   <div class="topbar">
     <div class="logo">
       <svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10.5" fill="none" stroke="#d03a2b" stroke-width="2.5" stroke-dasharray="5 4"/></svg>
@@ -233,21 +234,19 @@
   </div>
   <div class="map">
     <svg id="mapsvg" width="1640" height="493" viewBox="0 0 1640 493"></svg>
-    <div class="cap">star = query · dashed ring = gap · solid ring = selected gap · color = meaning</div>
+    <div class="cap">star = query · red lines = the 10 papers of the selected gap · dashed circle = the missing paper · faded = other papers</div>
 
     <div class="panel">
-      <div class="ph"><div><b>5 gaps</b><div class="sub">for “robotic manipulation of thin objects” · SPECTER2</div></div><div class="hide">Hide</div></div>
+      <div class="ph"><div><b>3 gaps</b><div class="sub">for “robotic manipulation of thin objects” · SPECTER2</div></div><div class="hide">Hide</div></div>
       <div class="gc sel">
         <div class="num f">1</div>
         <div>
           <div class="t">A robust robot playing-card handling system</div>
           <div class="a">We propose a grasping method for thin, slightly flexible objects stacked tightly, combining touch sensing from cloth handling with precise picking of rigid parts ...</div>
-          <div class="w">WHY IT DOES NOT EXIST YET</div>
-          <div class="wt">Cloth-handling papers and precise-picking papers do not cite each other.</div>
         </div>
       </div>
-      <div class="gc"><div class="num d">2</div><div class="t" style="font-size:15.5px">Tactile sorting of stacked paper sheets</div></div>
-      <div class="gc"><div class="num d">3</div><div class="t" style="font-size:15.5px">Learning to unstack thin parts from one demonstration</div></div>
+      <div class="gc"><div class="num f">2</div><div><div class="t">Tactile sorting of stacked paper sheets</div><div class="a">Sorting thin sheets by touch alone is hard because ...</div></div></div>
+      <div class="gc"><div class="num f">3</div><div><div class="t">Learning to unstack thin parts from one demonstration</div><div class="a">Thin parts lie flat and cling to each other, so ...</div></div></div>
     </div>
 
     <div class="pcard">
@@ -263,10 +262,12 @@
   <h3 style="margin:0 0 8px 0;font-size:23px;font-weight:600">Website details</h3>
   <ul class="wl" style="list-style:none;margin:0 0 6px 0;padding:0;--c:var(--ink)">
     <li>Static web pages: plain HTML and JavaScript, no build step</li>
-    <li>Map: regl-scatterplot (100,000+ dots)</li>
-    <li>Start page: one search box with example searches; after a search, the box moves into the top bar</li>
-    <li>Each gap's ring sits at the average map position of its papers; the query's star sits at the average position of its 10 nearest papers</li>
+    <li>Map: regl-scatterplot (100,000+ dots). Every dot keeps its own color</li>
+    <li>Start page: one search box with example searches, and “Explore the map” to browse without a search</li>
+    <li>Topic view: a search asks <code>/topic</code>. The map lights the 700 related papers and puts the star where the engine says</li>
+    <li>Gap view: “Find gaps” asks <code>/gaps</code>, then <code>/writeup</code> for each gap that has no text yet. The map shows one gap at a time: a red line from each of its 10 papers to the pin, thin branch lines through the papers around it, and a dashed circle at the pin for the missing paper. A click on a card switches gap</li>
     <li>Pointing at or clicking a dot asks <code>/paper</code> for the title and abstract</li>
+    <li>The address keeps the view: <code>?q=...&amp;method=...&amp;gaps=1&amp;gap=2</code></li>
     <li>Practice mode uses the saved example response, so it can be built before the engine is ready</li>
   </ul>
   <div style="font-weight:700;margin-top:10px">Course project page on GitHub Pages (due Dec 9), separate from the search site</div>
@@ -313,7 +314,7 @@
     <path d="M140 1458 V1270" marker-end="url(#hk)"/>
     <path d="M240 1270 V1458" marker-end="url(#hk)"/>
   </g>
-  <text class="lbl" x="1555" y="632" text-anchor="middle" fill="#1f4fa8" stroke="#f7f6f2">files and encode_query from Data</text>
+  <text class="lbl" x="1555" y="632" text-anchor="middle" fill="#1f4fa8" stroke="#f7f6f2">files, map positions, and encode_query from Data</text>
   <text x="962" y="874" fill="#d23b2e">nearest papers</text>
   <text x="1352" y="874" fill="#d23b2e">crowding values</text>
   <text class="lbl" x="1170" y="1312" text-anchor="middle" fill="#d23b2e" stroke="#fbe9e6">gaps and their write-ups</text>
@@ -331,10 +332,11 @@
   function gauss() { return (rnd() + rnd() + rnd() + rnd() - 2) * 1.7; }
   var NS = "http://www.w3.org/2000/svg", svg = document.getElementById("mapsvg");
   function el(n, a) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; }
-  var g1 = { x: 560, y: 240, r: 46 };
-  var rings = [g1, { x: 950, y: 285, r: 38 }, { x: 175, y: 280, r: 34 }];
+  // The pin of the selected gap. No faded dot lies within r + 16 pixels of it.
+  var g1 = { x: 560, y: 240, r: 72 };
   function blocked(x, y) {
-    for (var i = 0; i < rings.length; i++) { var dx = x - rings[i].x, dy = y - rings[i].y; if (Math.sqrt(dx * dx + dy * dy) < rings[i].r + (i ? 14 : 62)) return true; }
+    var dx = x - g1.x, dy = y - g1.y;
+    if (Math.sqrt(dx * dx + dy * dy) < g1.r + 16) return true;
     return x > 1150 && y < 440 || x < 410 && y > 340;   // keep dots out of the floating panel and the paper card
   }
   var clusters = [
@@ -345,26 +347,54 @@
     { x: 150, y: 70, s: 40, n: 7, c: ["#e8892b", "#d9622a", "#7cb342"] },
     { x: 600, y: 60, s: 70, n: 8, c: ["#9ccc3a", "#4aa8d8", "#8e4bd0"] }
   ];
+  var dots = [];
   clusters.forEach(function (cl) {
     var placed = 0, guard = 0;
     while (placed < cl.n && guard++ < 2000) {
       var x = cl.x + gauss() * cl.s, y = cl.y + gauss() * cl.s;
       if (x < 12 || x > 1630 || y < 12 || y > 450 || blocked(x, y)) continue;
-      el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 4.6, fill: cl.c[Math.floor(rnd() * cl.c.length)], opacity: 0.58 });
+      el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 4.6, fill: cl.c[Math.floor(rnd() * cl.c.length)], opacity: 0.3 });
+      dots.push({ x: x, y: y });
       placed++;
     }
   });
-  rings.forEach(function (r, i) {
-    if (i === 0) el("circle", { cx: r.x, cy: r.y, r: r.r, fill: "none", stroke: "#d03a2b", "stroke-width": 3 });
-    else el("circle", { cx: r.x, cy: r.y, r: r.r, fill: "none", stroke: "#d03a2b", "stroke-width": 2.5, "stroke-dasharray": "7 6" });
-  });
-  // the 7 papers around the selected gap, drawn red
-  for (var i = 0; i < 7; i++) {
-    var a = (i / 7) * Math.PI * 2 + 0.4 + (rnd() - 0.5) * 0.35, rad = 74 + (rnd() - 0.5) * 22;
-    el("circle", { cx: (g1.x + Math.cos(a) * rad).toFixed(1), cy: (g1.y + Math.sin(a) * rad).toFixed(1), r: 5.6, fill: "#d03a2b" });
+  // the 10 papers of the gap, around the pin
+  var own = [];
+  for (var i = 0; i < 10; i++) {
+    var a = (i / 10) * Math.PI * 2 + 0.4 + (rnd() - 0.5) * 0.4, rad = 40 + rnd() * 40;
+    own.push({ x: g1.x + Math.cos(a) * rad, y: g1.y + Math.sin(a) * rad, own: true });
   }
-  // query star, near the selected ring
-  var sx = 612, sy = 196, pts = [];
+  // The thin branch lines, as drawBranches() in website/map.js makes them. Each faded dot within REACH pixels of the pin
+  // gets one line to a parent that lies closer to the pin. A parent on the straight way to the pin costs less.
+  var REACH = 250, STRAIGHTNESS = 3;
+  function far(p) { return Math.hypot(p.x - g1.x, p.y - g1.y); }
+  function between(p, q) { return Math.hypot(p.x - q.x, p.y - q.y); }
+  var many = dots.filter(function (p) { return far(p) <= REACH; });
+  var all = many.concat(own);
+  many.forEach(function (p) {
+    var best = Infinity;
+    all.forEach(function (q) {
+      if (q === p || far(q) >= far(p)) return;
+      var away = between(p, q), cost = away + STRAIGHTNESS * (away + far(q) - far(p));
+      if (cost < best) { best = cost; p.parent = q; }
+    });
+    p.flow = 1;
+  });
+  // A line that more papers pass through is wider and darker.
+  many.slice().sort(function (p, q) { return far(q) - far(p); }).forEach(function (p) { if (!p.parent.own) p.parent.flow += p.flow; });
+  many.forEach(function (p) {
+    var wide = p.flow >= 10 ? [2.2, 0.5] : p.flow >= 4 ? [1.8, 0.42] : p.flow >= 2 ? [1.4, 0.34] : [1, 0.26];
+    el("path", { d: "M" + p.x.toFixed(1) + " " + p.y.toFixed(1) + "L" + p.parent.x.toFixed(1) + " " + p.parent.y.toFixed(1), stroke: "#1a1a1a", "stroke-width": wide[0], "stroke-opacity": wide[1], fill: "none" });
+  });
+  // a red line from each of the 10 papers to the pin, then the papers with a white outline
+  own.forEach(function (p) { el("path", { d: "M" + p.x.toFixed(1) + " " + p.y.toFixed(1) + "L" + g1.x + " " + g1.y, stroke: "#d03a2b", "stroke-width": 2.6, "stroke-opacity": 0.9, fill: "none" }); });
+  own.forEach(function (p) { el("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 6.5, fill: "#6a3fc8", stroke: "#fff", "stroke-width": 2 }); });
+  // the pin marker: a white circle with a dashed red outline and the gap number inside
+  el("circle", { cx: g1.x, cy: g1.y, r: 13, fill: "#fff", stroke: "#d03a2b", "stroke-width": 2, "stroke-dasharray": "4 3" });
+  var num = el("text", { x: g1.x, y: g1.y + 5, "text-anchor": "middle", fill: "#d03a2b", "font-size": 14, "font-weight": 700 });
+  num.textContent = "1";
+  // query star, near the selected gap
+  var sx = 665, sy = 170, pts = [];
   for (var k = 0; k < 10; k++) { var ang = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 6 : 14; pts.push((sx + Math.cos(ang) * rr).toFixed(1) + "," + (sy + Math.sin(ang) * rr).toFixed(1)); }
   el("polygon", { points: pts.join(" "), fill: "#fff", stroke: "#1a1a1a", "stroke-width": 2.4, "stroke-linejoin": "round" });
 })();

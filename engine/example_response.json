@@ -1,273 +1,242 @@
 {
   "query": "robotic manipulation of thin objects",
-  "method": "tfidf",
+  "method": "specter2",
   "nearest_papers": [
-    "2312.15204",
-    "2309.08860",
-    "2504.05665",
-    "2012.13240",
-    "1809.09153",
-    "2404.13532",
-    "2205.00225",
-    "1806.09769",
-    "2502.09899",
-    "2310.15928"
+    "2304.00442",
+    "2508.02604",
+    "2501.02874",
+    "2105.01767",
+    "2503.08545",
+    "2201.02151",
+    "2502.07509",
+    "2203.01203",
+    "2004.08499",
+    "2506.14163"
   ],
+  "nearest_info": [
+    {
+      "id": "2304.00442",
+      "title": "Dynamic Flex-and-Flip Manipulation of Deformable Linear Objects",
+      "year": 2023
+    },
+    {
+      "id": "2508.02604",
+      "title": "Periodic robust robotic rock chop via virtual model control",
+      "year": 2025
+    },
+    {
+      "id": "2501.02874",
+      "title": "Steering Flexible Linear Objects in Planar Environments by Two Robot Hands Using Euler's Elastica Solutions",
+      "year": 2025
+    },
+    {
+      "id": "2105.01767",
+      "title": "Challenges and Outlook in Robotic Manipulation of Deformable Objects",
+      "year": 2021
+    },
+    {
+      "id": "2503.08545",
+      "title": "Deformable Linear Object Surface Placement Using Elastica Planning and Local Shape Control",
+      "year": 2025
+    }
+  ],
+  "related_papers": ["2304.00442", "2508.02604", "2501.02874", "2105.01767", "2503.08545", "2201.02151", "2502.07509", "2203.01203", "2004.08499", "2506.14163", "2007.08083", "2411.14290", "2404.08714", "2108.01572", "2301.12862", "2302.11428", "2209.01832", "2401.07855", "2412.00268", "1809.08522", "2109.04749", "1611.06070", "2407.02379", "2106.09331", "2203.15198", "1910.02860", "1706.00036", "2511.21366", "2503.04043", "2509.13802", "2011.06227", "2307.10153", "2011.07132", "2309.02354", "2502.19389", "2404.08174", "2412.14899", "2205.07437", "2303.16865", "2201.11503", "2311.07257", "2411.08389", "2506.15865", "2303.07807", "2505.10552", "2309.08766", "1809.08420", "1904.06677", "2111.09046", "1604.01507", "2409.12723", "2112.05465", "2403.18960", "2310.06424", "1607.06620", "2511.11223", "2409.13522", "1707.07244", "1909.03724", "2209.03831", "2109.11388", "2204.07268", "2404.07590", "2202.09714", "2310.00851", "2203.04024", "2501.17968", "2403.09305", "1910.13000", "2306.00233", "2411.06244", "1705.09890", "2112.01942", "2405.01361", "1604.04659", "1101.2268", "2204.07630", "2308.06351", "2402.16114", "2205.08041", "2402.06906", "2406.05331", "2309.13745", "2006.02415", "2203.04762", "2405.06964", "2410.05789", "2408.16420", "1909.10686", "2501.05198", "2401.16463", "2309.13744", "2407.12202", "2503.17227", "2003.04593", "2506.05812", "2202.05200", "2503.18308", "2006.09023", "2310.00911", "2411.07079", "2303.10865", "2002.02580", "2103.09970", "2408.01210", "2210.00578", "2412.20998", "2309.04843", "2311.09555", "1802.08753", "2506.18355", "1910.12998", "2102.12026", "2512.13214", "2105.14429", "2301.01968", "2210.07592", "1405.4802", "2010.10810", "1509.04806", "1905.05138", "2008.08265", "1703.02018", "2509.07496", "2001.11196", "2311.02454", "2505.00969", "2303.02574", "1904.03815", "1707.00318", "1710.00967", "2306.09946", "2402.16057", "2405.18214", "2407.21245", "2410.16481", "2405.07237", "2305.17029", "2006.13597", "1604.04038", "1309.2089", "2309.15271", "2401.16560", "2407.16054", "2003.10247", "2507.14967", "2310.17192", "2208.04487", "1612.02606", "2310.00798", "2203.04761", "2112.09208", "2402.11429", "2305.04449", "2109.04717", "2303.07427", "2205.00225", "2005.05410", "2406.09332", "2407.05582", "2204.07149", "2008.01921", "1806.00942", "1809.03151", "2304.14051", "2009.06801", "2112.03645", "2205.05166", "2205.02909", "2410.19660", "2112.09078", "2008.12864", "2202.06172", "2106.14070", "2509.02437", "2004.00249", "2507.15693", "2003.01774", "2310.08233", "2212.05108", "1912.11018", "2411.16055", "1604.08866", "2302.11661", "2002.09056", "2011.03742", "2309.14552", "cs/0412052", "1304.6146", "1701.06071", "2110.09751", "2306.12971", "2411.00554", "2408.01615", "1809.06427", "2409.10024", "2304.04304", "1907.06518", "2111.01376", "2412.00492", "2005.05456", "2512.20322", "2206.12655", "2410.07865", "1703.01423", "2305.11048", "2011.01917", "2103.08137", "2207.02856", "2507.03517", "2407.01361", "2110.11652", "2403.01611", "2301.01237", "2302.07795", "2011.04840", "1912.08297", "2410.00261", "2508.02204", "2212.03951", "1910.03382", "2208.00386", "2503.14848", "2302.13212", "2410.09301", "2203.15145", "2309.14295", "1705.05464", "2503.00249", "2102.05414", "2301.06698", "2503.17711", "2003.09113", "2511.09695", "2508.02022", "1906.04852", "2111.08248", "2310.17923", "2508.09558", "2308.10691", "1707.06564", "2010.01131", "2510.13553", "2504.01554", "2503.08222", "2404.13755", "2308.11187", "2012.13240", "2203.11412", "2009.00740", "2003.01776", "2505.04572", "2310.16280", "2311.12660", "1905.11129", "2209.11145", "2110.04412", "2503.04007", "2212.06991", "2107.00194", "2011.09106", "2303.04929", "2511.05307", "1605.00354", "2401.17517", "2310.11665", "2306.11878", "1810.00219", "1301.4394", "2108.01483", "2501.07832", "2408.09275", "2307.14213", "2007.00866", "1904.02252", "2011.00712", "2111.02580", "2507.14061", "2204.02460", "2310.14492", "2505.16249", "2303.02291", "2210.11877", "2406.14136", "1705.09400", "2409.20261", "2111.01527", "2011.10822", "2403.04608", "2407.21570", "2303.04909", "2508.05040", "2305.00967", "2401.11432", "1709.02589", "2302.11553", "1901.01479", "1804.04292", "2101.00755", "2203.09872", "2210.13403", "2410.14928", "2008.06896", "1902.11021", "2409.07662", "2403.12676", "2203.01197", "2203.03018", "2504.14755", "2010.15350", "2410.23059", "2411.13164", "2510.22504", "2312.17643", "2308.10401", "2007.04047", "1909.00450", "1911.10280", "2307.13657", "2102.10421", "1702.07252", "2311.14974", "2103.06465", "1911.04397", "1306.3551", "2408.06143", "2412.08568", "1811.10757", "1703.06905", "2109.06238", "1710.06947", "2403.12685", "2402.01303", "2304.11850", "1610.05824", "2506.22766", "2312.10419", "1604.06558", "2303.11765", "2102.10283", "2412.06983", "2109.13162", "2405.09743", "2001.08617", "1710.02418", "2206.08800", "2404.06171", "2506.04942", "2201.01480", "2403.16146", "2512.24974", "1902.03487", "2205.01758", "2106.10969", "2504.03067", "2207.01025", "1402.2735", "2002.01407", "1904.02833", "2409.03535", "2306.01166", "2303.03282", "2006.06117", "1912.02752", "2009.06458", "2306.03174", "1902.09150", "2006.10366", "1311.0801", "2407.16613", "2306.15620", "2011.07370", "2508.18443", "2008.00693", "2508.17986", "2410.07787", "2411.03838", "1803.00346", "2410.05933", "2201.06775", "2503.20754", "1809.03210", "2105.09067", "2409.01319", "2303.02285", "2212.12523", "2401.01409", "1809.09153", "2505.06450", "2403.11198", "2106.00943", "1903.01631", "2302.14039", "2111.08147", "1907.09142", "0706.1061", "2210.00182", "1702.03660", "2003.03047", "2110.04685", "2310.19185", "2305.01076", "2002.03236", "1903.00069", "2003.01314", "2406.04950", "1512.03744", "2501.17773", "2202.11468", "1702.00694", "2303.12265", "2306.16530", "2410.15797", "2404.10734", "2011.13199", "2404.00451", "2410.10729", "2503.00214", "2010.08686", "2508.05937", "2107.02892", "2511.01350", "2305.14289", "2311.01832", "2510.16517", "1705.04888", "2502.00396", "2502.05462", "2307.04918", "2206.06246", "2307.02915", "1812.06296", "2211.06259", "2504.20506", "2011.08961", "2311.03032", "1711.03808", "2504.13659", "1610.05175", "2309.08312", "2008.07615", "2402.06018", "1703.01270", "1912.13360", "2205.09987", "2406.14135", "2402.16542", "2403.16320", "1812.03615", "2004.13888", "1411.2276", "1909.11226", "2311.04662", "2303.03635", "2510.13535", "1509.06693", "2410.05813", "2504.17249", "2310.13889", "1410.4426", "2103.15948", "1803.00757", "2403.10768", "2507.10694", "1909.06756", "1810.00460", "2510.25727", "2410.18633", "2002.01530", "2301.13064", "2310.09669", "2506.10923", "2404.14071", "1904.11382", "1909.07247", "2311.02396", "1804.04925", "2008.03596", "2008.05777", "2507.06053", "2006.01990", "1309.2078", "2401.16802", "2403.15306", "2411.03176", "2511.18088", "2211.10188", "2410.18924", "2504.08184", "2011.11951", "2411.13205", "2305.09584", "2403.12214", "2206.00229", "2408.04142", "2412.10973", "2510.23954", "1512.04891", "2206.03448", "2009.10947", "2110.10035", "2110.00083", "2306.05791", "cs/0605070", "2507.11840", "2111.01869", "2103.01272", "2502.07472", "2205.07066", "2509.23651", "1809.07940", "2409.14708", "1703.01653", "2003.00699", "2303.09346", "2011.03330", "2304.11824", "2403.16613", "2303.05565", "2411.13952", "2102.02100", "1906.06866", "2401.08022", "2211.16090", "1807.04198", "1806.01425", "1909.05953", "2412.02644", "2206.04596", "2106.14396", "2303.04927", "2408.16206", "2409.08420", "2505.24860", "1904.06580", "2106.09487", "2001.05650", "2007.09232", "2410.05738", "2505.06919", "2309.09393", "2110.14180", "2309.11655", "2407.05886", "2103.08710", "2305.17484", "2209.05405", "2410.22816", "2502.14514", "2506.10383", "2211.11744", "2210.17217", "2403.13132", "2307.02654", "2309.10287", "2011.03142", "2112.11061", "2505.00647", "1903.05238", "2305.17720", "2312.05056", "2106.02424", "2509.03238", "2408.05207", "1810.02997", "2504.00222", "2109.12469", "2208.10409", "2111.00944", "1803.08478", "2203.07929", "2001.03070", "1912.01291", "2305.09765", "2309.01447", "2005.00739", "2107.07501", "2108.01338", "2006.14467", "1810.04077", "2401.01739", "2204.07146", "2211.11076", "2405.01923", "2412.03254", "2409.00616", "2505.13889", "2304.07188", "1910.11863", "2211.07268", "2511.21557", "2408.13229", "2402.05197", "2001.02076", "2012.06413", "2510.24683", "2405.01044", "2506.18526", "2211.07304", "2401.08647", "1809.07907", "2106.01110", "2409.14698", "2201.13428", "2204.13155", "2101.03624", "2511.01774", "2101.10163", "cs/0601058", "2405.20969", "2203.10918", "2409.18939", "2310.18425", "2106.09749", "1806.05031", "1707.05365", "2404.18720", "2306.04784", "2506.08856", "2407.18558", "1905.07505", "2507.04235", "2510.06146", "2504.18064", "2209.11367", "2403.16967", "2304.02253", "2510.04692", "2411.11734", "2010.11473", "2010.04931", "2506.09169", "1602.04918", "2011.09584", "1806.04894", "2203.14470", "2305.10580", "2108.00677", "2008.11822", "2307.00133", "2501.02410", "1802.09661", "2209.12039", "2508.00258", "1807.00280", "1903.02725", "2302.09444", "2202.03631", "2303.01868", "2009.14501", "2211.03313", "2003.02427", "2403.05466", "2212.06746", "1309.2081", "2011.02398", "2001.10779", "2311.18126", "2412.10447", "2103.04942", "2010.06544", "1612.01650", "2309.06648", "2102.12519", "2101.01080", "2002.02360", "2412.02650", "2011.11440", "1707.06617", "2509.17210", "1901.02935", "2006.02996", "1911.07348", "2405.02897", "1707.04084", "2407.05720", "2202.11792", "2402.13649", "2506.05741", "1402.5461", "2402.18088", "2103.02063", "2306.16265", "2405.11798", "2509.13434", "1801.10386", "2502.06466", "2112.09487", "2304.08464", "2409.12455", "2508.12439", "2412.03279", "2509.10862", "2308.16480", "2503.06848", "2309.11689", "2410.22848", "2212.11071", "1909.09096", "2106.10648"],
+  "star": [
+    -7.865,
+    -166.752
+  ],
+  "stats": {
+    "read": 700,
+    "spots": 4991,
+    "corpus": 699120
+  },
   "gaps": [
     {
-      "title": "Between BubbleTouch: A Quasi-Static Tactile Skin Simulator and A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation",
-      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: BubbleTouch: A Quasi-Static Tactile Skin Simulator; Combining and Decoupling Rigid and Soft Grippers to Enhance Robotic Manipulation; Deformable Tip Mount for Soft Growing Eversion Robots; Adaptive Perching and Grasping by Aerial Robot with Light-weight and High Grip-force Tendon-driven Three-fingered Hand using Single Actuator; Electrostatic Brakes Enable Individual Joint Control of Underactuated, Highly Articulated Robots; A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation.",
-      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
-      "builds_on": [
-        "1809.09153",
-        "2404.13755"
+      "pin": [
+        -10.775,
+        -167.562
       ],
       "papers": [
         {
-          "id": "1809.09153",
-          "title": "BubbleTouch: A Quasi-Static Tactile Skin Simulator"
+          "id": "2412.14899",
+          "title": "Vibration-based Full State In-Hand Manipulation of Thin Objects"
         },
         {
-          "id": "2404.13755",
-          "title": "Combining and Decoupling Rigid and Soft Grippers to Enhance Robotic Manipulation"
+          "id": "2304.00442",
+          "title": "Dynamic Flex-and-Flip Manipulation of Deformable Linear Objects"
         },
         {
-          "id": "2401.07855",
-          "title": "Deformable Tip Mount for Soft Growing Eversion Robots"
+          "id": "1910.12998",
+          "title": "Human Interface for Teleoperated Object Manipulation with a Soft Growing Robot"
         },
         {
-          "id": "2503.17711",
-          "title": "Adaptive Perching and Grasping by Aerial Robot with Light-weight and High Grip-force Tendon-driven Three-fingered Hand using Single Actuator"
+          "id": "2206.12655",
+          "title": "BRL/Pisa/IIT SoftHand: A Low-cost, 3D-Printed, Underactuated, Tendon-Driven Hand with Soft and Adaptive Synergies"
         },
         {
-          "id": "2204.02460",
-          "title": "Electrostatic Brakes Enable Individual Joint Control of Underactuated, Highly Articulated Robots"
+          "id": "2502.19389",
+          "title": "Surface-Based Manipulation with Modular Foldable Robots"
         },
         {
-          "id": "2305.01406",
-          "title": "A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation"
+          "id": "2004.08499",
+          "title": "Design and Control of Roller Grasper V2 for In-Hand Manipulation"
         },
         {
-          "id": "2212.06746",
-          "title": "Pacific Lamprey Inspired Climbing"
+          "id": "1910.13000",
+          "title": "Human-centered Control of a Growing Soft Robot for Object Manipulation"
         },
         {
-          "id": "2306.09946",
-          "title": "Tactile-Reactive Roller Grasper"
+          "id": "2304.14051",
+          "title": "An Overview of Robotic Grippers"
         },
         {
-          "id": "2111.01391",
-          "title": "IPC-GraspSim: Reducing the Sim2Real Gap for Parallel-Jaw Grasping with the Incremental Potential Contact Model"
+          "id": "2412.20998",
+          "title": "T-DOM: A Taxonomy for Robotic Manipulation of Deformable Objects"
         },
         {
-          "id": "2502.12347",
-          "title": "Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain"
+          "id": "2106.09331",
+          "title": "A new robotic hand based on the design of fingers with spatial motions"
         }
-      ]
+      ],
+      "title": "Predicting Whether a Thin Object Will Slip Out of a Pinch Grasp From Gripper Vibration Signals",
+      "abstract": "Parallel grippers that manipulate thin objects in hand rely on stick-slip friction, yet controllers assume the friction state is known and fixed. In practice the grasp changes between sticking and sliding as thickness, flexibility and surface finish vary, and failures appear only after the object has already moved. We propose to read the gripper's own vibration response, using a small accelerometer on the fingers, to classify online whether the contact is sticking, creeping or sliding. The key insight is that the vibration spectrum changes with contact state and with object stiffness, so one passive signal reveals both friction state and flexibility without a camera or a force sensor. This lets a simple controller adjust grip force and vibration amplitude during in-hand repositioning of both rigid and bendable thin objects, and stop before the object drops. We evaluate on sheets, cards, films and flexible strips, measuring state classification accuracy, positioning error and drop rate against fixed-parameter vibration control and a tactile slip-sensor baseline.",
+      "reason": "Nearby papers either move thin or flexible objects with simple grippers using fixed open-loop mechanisms, such as vibration or flex-and-flip, or build slip-aware grippers for rigid objects with dedicated sensors. None uses the vibration itself as a sensing signal to infer contact state and object flexibility for thin objects.",
+      "builds_on": [
+        "2412.14899",
+        "2304.00442"
+      ],
+      "check": {
+        "verdict": "partly",
+        "checked": 12,
+        "closest": {
+          "id": "2106.00489",
+          "title": "Extended Tactile Perception: Vibration Sensing through Tools and Grasped Objects"
+        }
+      }
     },
     {
-      "title": "Between Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain and Pacific Lamprey Inspired Climbing",
-      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain; Evolutionary Co-Design of Morphology and Control of Soft Tensegrity Modular Robots with Programmable Stiffness; Kitchen Artist: Precise Control of Liquid Dispensing for Gourmet Plating; A Soft-Bodied Aerial Robot for Collision Resilience and Contact-Reactive Perching; Electrostatic Brakes Enable Individual Joint Control of Underactuated, Highly Articulated Robots; Pacific Lamprey Inspired Climbing.",
-      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
-      "builds_on": [
-        "2502.12347",
-        "2101.11772"
+      "pin": [
+        -9.949,
+        -168.399
       ],
       "papers": [
         {
-          "id": "2502.12347",
-          "title": "Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain"
+          "id": "2206.12655",
+          "title": "BRL/Pisa/IIT SoftHand: A Low-cost, 3D-Printed, Underactuated, Tendon-Driven Hand with Soft and Adaptive Synergies"
         },
         {
-          "id": "2101.11772",
-          "title": "Evolutionary Co-Design of Morphology and Control of Soft Tensegrity Modular Robots with Programmable Stiffness"
+          "id": "2502.19389",
+          "title": "Surface-Based Manipulation with Modular Foldable Robots"
         },
         {
-          "id": "2311.12185",
-          "title": "Kitchen Artist: Precise Control of Liquid Dispensing for Gourmet Plating"
+          "id": "2411.14290",
+          "title": "Soft Manipulation Surface With Reduced Actuator Density For Heterogeneous Object Manipulation"
         },
         {
-          "id": "2204.13155",
-          "title": "A Soft-Bodied Aerial Robot for Collision Resilience and Contact-Reactive Perching"
+          "id": "2402.06906",
+          "title": "ROSE: Rotation-based Squeezing Robotic Gripper toward Universal Handling of Objects"
         },
         {
-          "id": "2204.02460",
-          "title": "Electrostatic Brakes Enable Individual Joint Control of Underactuated, Highly Articulated Robots"
+          "id": "2505.10552",
+          "title": "Loop closure grasping: Topological transformations enable strong, gentle, and versatile grasps"
         },
         {
-          "id": "2212.06746",
-          "title": "Pacific Lamprey Inspired Climbing"
+          "id": "2304.00442",
+          "title": "Dynamic Flex-and-Flip Manipulation of Deformable Linear Objects"
         },
         {
-          "id": "2301.12862",
-          "title": "Soft Cap for Eversion Robots"
+          "id": "2412.14899",
+          "title": "Vibration-based Full State In-Hand Manipulation of Thin Objects"
         },
         {
-          "id": "2503.17711",
-          "title": "Adaptive Perching and Grasping by Aerial Robot with Light-weight and High Grip-force Tendon-driven Three-fingered Hand using Single Actuator"
+          "id": "2204.07630",
+          "title": "Prismatic Soft Actuator Augments the Workspace of Soft Continuum Robots"
         },
         {
-          "id": "2501.01323",
-          "title": "Kiri-Spoon: A Kirigami Utensil for Robot-Assisted Feeding"
+          "id": "2510.13535",
+          "title": "A Novel Robot Hand with Hoeckens Linkages and Soft Phalanges for Scooping and Self-Adaptive Grasping in Environmental Constraints"
         },
         {
-          "id": "2110.10829",
-          "title": "ReachBot: A Small Robot for Large Mobile Manipulation Tasks"
+          "id": "2409.08420",
+          "title": "Baloo: A Large-Scale Hybrid Soft Robotic Torso for Whole-Arm Manipulation"
         }
-      ]
+      ],
+      "title": "Detecting Thin Object Slip and Pose from Gripper Vibration Spectra Without Tactile Sensors",
+      "abstract": "Thin objects held by simple grippers are hard to track, because they hide from cameras and tactile skins add cost and complexity. We propose to read the vibration already used to move thin objects in a parallel gripper, and to estimate the object's grasp state from the gripper's own motor current and vibration spectrum. A small learned model maps this spectrum to three things: whether the object is stuck, sliding or lost, how far it has moved, and its approximate thickness. The key insight is that stick-slip friction leaves a distinct frequency signature that changes with thickness and contact state, so the actuator doubles as a sensor. This allows closed-loop in-hand positioning and early drop warnings on cheap grippers with no added hardware. We evaluate on sheets, cards and fabrics of varied thickness, comparing state accuracy and final positioning error against open-loop vibration control and a camera-based tracker.",
+      "reason": "Some real papers build compliant, underactuated or surface-based hardware to grasp varied objects, while others use flipping or vibration to handle thin objects in hand. None of them gives these simple grippers a way to sense the object's state, since the vibration work runs on a basic controller without feedback on contact state.",
+      "builds_on": [
+        "2412.14899",
+        "2304.00442",
+        "2502.19389"
+      ],
+      "check": {
+        "verdict": "no",
+        "checked": 12,
+        "closest": null
+      }
     },
     {
-      "title": "Between CoinFT: A Coin-Sized, Capacitive 6-Axis Force Torque Sensor for Robotic Applications and Everyday Finger: A Robotic Finger that Meets the Needs of Everyday Interactive M...",
-      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: CoinFT: A Coin-Sized, Capacitive 6-Axis Force Torque Sensor for Robotic Applications; Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain; HASHI: Highly Adaptable Seafood Handling Instrument for Manipulation in Industrial Settings; Ferrofluidic Manipulator: Automatic Manipulation of Non-magnetic Microparticles at Air-Ferrofluid Interface; Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic Grippers; Everyday Finger: A Robotic Finger that Meets the Needs of Everyday Interactive Manipulation.",
-      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
-      "builds_on": [
-        "2503.19225",
-        "2502.12347"
+      "pin": [
+        -5.954,
+        -163.936
       ],
       "papers": [
         {
-          "id": "2503.19225",
-          "title": "CoinFT: A Coin-Sized, Capacitive 6-Axis Force Torque Sensor for Robotic Applications"
+          "id": "2004.08499",
+          "title": "Design and Control of Roller Grasper V2 for In-Hand Manipulation"
         },
         {
-          "id": "2502.12347",
-          "title": "Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain"
+          "id": "2509.13802",
+          "title": "Shell-Type Soft Jig for Holding Objects during Disassembly"
         },
         {
-          "id": "2311.02277",
-          "title": "HASHI: Highly Adaptable Seafood Handling Instrument for Manipulation in Industrial Settings"
+          "id": "2503.08222",
+          "title": "Trajectory Optimization for In-Hand Manipulation with Tactile Force Control"
         },
         {
-          "id": "2101.02782",
-          "title": "Ferrofluidic Manipulator: Automatic Manipulation of Non-magnetic Microparticles at Air-Ferrofluid Interface"
+          "id": "2411.08389",
+          "title": "Integrative Wrapping System for a Dual-Arm Humanoid Robot"
         },
         {
-          "id": "2412.07976",
-          "title": "Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic Grippers"
+          "id": "2412.20998",
+          "title": "T-DOM: A Taxonomy for Robotic Manipulation of Deformable Objects"
         },
         {
-          "id": "2408.04142",
-          "title": "Everyday Finger: A Robotic Finger that Meets the Needs of Everyday Interactive Manipulation"
+          "id": "2410.19660",
+          "title": "Perception, Control and Hardware for In-Hand Slip-Aware Object Manipulation with Parallel Grippers"
         },
         {
-          "id": "1809.09153",
-          "title": "BubbleTouch: A Quasi-Static Tactile Skin Simulator"
+          "id": "2007.08083",
+          "title": "Model-Based Manipulation of Linear Flexible Objects with Visual Curvature Feedback"
         },
         {
-          "id": "2401.08647",
-          "title": "The \"Pac-Man'' Gripper: Tactile Sensing and Grasping through Thin-Shell Buckling"
+          "id": "1702.07252",
+          "title": "Experimental Validation of Contact Dynamics for In-Hand Manipulation"
         },
         {
-          "id": "2501.01323",
-          "title": "Kiri-Spoon: A Kirigami Utensil for Robot-Assisted Feeding"
+          "id": "2405.18214",
+          "title": "Tactile-Driven Non-Prehensile Object Manipulation via Extrinsic Contact Mode Control"
         },
         {
-          "id": "2512.10349",
-          "title": "Design and Validation of an Under-actuated Robotic Finger with Synchronous Tendon Routing"
+          "id": "2508.02204",
+          "title": "TacMan-Turbo: Proactive Tactile Control for Robust and Efficient Articulated Object Manipulation"
         }
-      ]
-    },
-    {
-      "title": "Between BubbleTouch: A Quasi-Static Tactile Skin Simulator and Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic...",
-      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: BubbleTouch: A Quasi-Static Tactile Skin Simulator; A Tunably Compliant Origami Mechanism for Dynamically Dexterous Robots; GelSight Svelte Hand: A Three-finger, Two-DoF, Tactile-rich, Low-cost Robot Hand for Dexterous Manipulation; Identifying Vessel Branching from Fluid Stresses on Microscopic Robots; Effects of fiber number and density on fiber jamming: Towards follow-the-leader deployment of a continuum robot; Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic Grippers.",
-      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
-      "builds_on": [
-        "1809.09153",
-        "1910.13584"
       ],
-      "papers": [
-        {
-          "id": "1809.09153",
-          "title": "BubbleTouch: A Quasi-Static Tactile Skin Simulator"
-        },
-        {
-          "id": "1910.13584",
-          "title": "A Tunably Compliant Origami Mechanism for Dynamically Dexterous Robots"
-        },
-        {
-          "id": "2309.10886",
-          "title": "GelSight Svelte Hand: A Three-finger, Two-DoF, Tactile-rich, Low-cost Robot Hand for Dexterous Manipulation"
-        },
-        {
-          "id": "1810.07824",
-          "title": "Identifying Vessel Branching from Fluid Stresses on Microscopic Robots"
-        },
-        {
-          "id": "2408.13529",
-          "title": "Effects of fiber number and density on fiber jamming: Towards follow-the-leader deployment of a continuum robot"
-        },
-        {
-          "id": "2412.07976",
-          "title": "Torsion Resistant Strain Limiting Layers Enable High Grip Strength of Electrically-Driven Handed Shearing Auxetic Grippers"
-        },
-        {
-          "id": "2502.12347",
-          "title": "Improving Grip Stability Using Passive Compliant Microspine Arrays for Soft Robots in Unstructured Terrain"
-        },
-        {
-          "id": "2503.19225",
-          "title": "CoinFT: A Coin-Sized, Capacitive 6-Axis Force Torque Sensor for Robotic Applications"
-        },
-        {
-          "id": "2205.15137",
-          "title": "A Fast Gear-Shifting Actuator for Robotic Tasks with Contacts"
-        },
-        {
-          "id": "2512.00072",
-          "title": "Reconfigurable Auxetic Devices (RADs) for Robotic Surface Manipulation"
-        }
-      ]
-    },
-    {
-      "title": "Between PokeRRT: Poking as a Skill and Failure Recovery Tactic for Planar Non-Prehensile Manipulation and BubbleTouch: A Quasi-Static Tactile Skin Simulator",
-      "abstract": "This paper would sit in the empty space near \u201crobotic manipulation of thin objects\u201d, between these lines of work: PokeRRT: Poking as a Skill and Failure Recovery Tactic for Planar Non-Prehensile Manipulation; Planning for Dexterous Ungrasping: Secure Ungrasping through Dexterous Manipulation; BiFlex: A Passive Bimodal Stiffness Flexible Wrist for Manipulation in Unstructured Environments; A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation; SimShear: Sim-to-Real Shear-based Tactile Servoing; BubbleTouch: A Quasi-Static Tactile Skin Simulator.",
-      "reason": "These papers surround an empty region near the query, and no paper in the corpus sits at their midpoint.",
+      "title": "Using Edge-Contact Slip Signals to Separate and Grasp a Single Thin Sheet from a Surface",
+      "abstract": "Thin objects lying flat on a surface cannot be pinched directly, and robots usually use suction or scripted sliding motions that fail when sheets stick together or the object is slippery. We propose to treat the table as a second finger: the gripper drags a thin object toward its edge while a force controller keeps the contact on the object's underside at the edge of a friction cone, and uses the measured slip velocity to decide when the edge has lifted enough to pinch. The key insight is that extrinsic contact with the table sets the same motion-cone limits as in-hand pivoting, so slip sensing can tell us when an object is about to lift without any model of its stiffness. This allows a plain parallel gripper to grasp cards, paper, and foil of unknown thickness, and to take one sheet from a stack. We evaluate on a set of thin items against suction and flex-and-flip baselines, reporting success rate, double-pick rate, and the effect of surface friction.",
+      "reason": "Nearby papers study in-hand manipulation with slip and tactile sensing, extrinsic contact control for grasped rigid objects, and deformable-object handling with special hardware or models of cables and paper. None uses slip sensing and extrinsic contact with the support surface to get a pinch grasp on thin flat objects that cannot otherwise be grasped.",
       "builds_on": [
-        "2201.13428",
-        "2108.13580"
+        "2410.19660",
+        "2405.18214"
       ],
-      "papers": [
-        {
-          "id": "2201.13428",
-          "title": "PokeRRT: Poking as a Skill and Failure Recovery Tactic for Planar Non-Prehensile Manipulation"
-        },
-        {
-          "id": "2108.13580",
-          "title": "Planning for Dexterous Ungrasping: Secure Ungrasping through Dexterous Manipulation"
-        },
-        {
-          "id": "2504.08706",
-          "title": "BiFlex: A Passive Bimodal Stiffness Flexible Wrist for Manipulation in Unstructured Environments"
-        },
-        {
-          "id": "2305.01406",
-          "title": "A Mobile Quad-Arm Robot ARMS: Wheeled-Legged Tripedal Locomotion and Quad-Arm Loco-Manipulation"
-        },
-        {
-          "id": "2508.20561",
-          "title": "SimShear: Sim-to-Real Shear-based Tactile Servoing"
-        },
-        {
-          "id": "1809.09153",
-          "title": "BubbleTouch: A Quasi-Static Tactile Skin Simulator"
-        },
-        {
-          "id": "2309.01447",
-          "title": "Experimental method for perching flapping-wing aerial robots"
-        },
-        {
-          "id": "2102.10421",
-          "title": "Robotic Contact Juggling"
-        },
-        {
-          "id": "2205.05960",
-          "title": "Robot Cooking with Stir-fry: Bimanual Non-prehensile Manipulation of Semi-fluid Objects"
-        },
-        {
-          "id": "2401.07855",
-          "title": "Deformable Tip Mount for Soft Growing Eversion Robots"
+      "check": {
+        "verdict": "partly",
+        "checked": 12,
+        "closest": {
+          "id": "2410.19660",
+          "title": "Perception, Control and Hardware for In-Hand Slip-Aware Object Manipulation with Parallel Grippers"
         }
-      ]
+      }
     }
   ]
 }

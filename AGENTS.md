@@ -2,7 +2,7 @@
 
 These instructions are for AI tools that work in this repository.
 
-Here Be Dragons finds research gaps in arXiv computer science papers. It has three parts: `data/`, `engine/`, and `website/`. Before you review code, read the root `README.md`. Also read the `OVERVIEW.md` file in the folder that holds the code.
+Here Be Dragons finds research gaps in arXiv computer science papers. It has three parts: `data/`, `engine/`, and `website/`. Before you review code, read the root `README.md`. Also read the `README.md` file in the folder that holds the code.
 
 ## Code reviews
 
@@ -21,7 +21,7 @@ Use this structure for your answer:
 
 ## Rules
 
-- **Respect the owner's choices.** The tools in the steps of an `OVERVIEW.md` file are part of the plan. The owner decides each item in the "Your choices" table. If a choice causes a real problem, name the problem and let the owner decide.
+- **Respect the owner's choices.** If a choice causes a real problem, name the problem and let the owner decide.
 - **Suggest small changes.** Do not rewrite whole files broadly. You are a reviewer. Do not go on an editing rampage.
 - **Do not invent problems.** If something is fine, say so.
 - **Keep data and keys out of git.**
